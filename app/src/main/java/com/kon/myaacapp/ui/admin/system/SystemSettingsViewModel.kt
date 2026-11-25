@@ -1,8 +1,11 @@
 package com.kon.myaacapp.ui.admin.system
 
+import android.net.Uri
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.kon.myaacapp.R
 import com.kon.myaacapp.core.locale.DownloadStatus
 import com.kon.myaacapp.core.locale.LanguageDownloadHelper
 import kotlinx.coroutines.flow.filterNotNull
@@ -26,9 +29,27 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.kon.myaacapp.app.MyApplication
+import com.kon.myaacapp.domain.entitlement.FamilyEntitlementProvider
+import com.kon.myaacapp.domain.entitlement.FamilyEntitlementState
+import com.kon.myaacapp.service.backup.AutomaticBackupManager
+import com.kon.myaacapp.service.backup.AutomaticBackupSnapshot
+import com.kon.myaacapp.service.backup.AutomaticBackupState
+import com.kon.myaacapp.service.backup.GoogleDriveBackupManager
+import com.kon.myaacapp.service.backup.GoogleDriveBackupState
+import com.kon.myaacapp.service.backup.SharedFolderBackupManager
+import com.kon.myaacapp.service.backup.SharedFolderBackupState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private data class BackupAndCloudCombinedState(
+    val autoBackup: AutomaticBackupState,
+    val driveState: GoogleDriveBackupState,
+    val sharedFolderState: SharedFolderBackupState,
+    val debugFamilyOverride: Boolean,
+    val entitlement: FamilyEntitlementState,
+)
 
 class SystemSettingsViewModel(
     application: Application,
@@ -38,6 +59,14 @@ class SystemSettingsViewModel(
     private val backupService: BackupService,
     private val languageDownloadHelper: LanguageDownloadHelper =
         LanguageDownloadHelper(application),
+    private val automaticBackupManager: AutomaticBackupManager? =
+        (application as? MyApplication)?.appContainer?.automaticBackupManager,
+    private val familyEntitlementProvider: FamilyEntitlementProvider? =
+        (application as? MyApplication)?.appContainer?.familyEntitlementProvider,
+    private val googleDriveBackupManager: GoogleDriveBackupManager? =
+        (application as? MyApplication)?.appContainer?.googleDriveBackupManager,
+    private val sharedFolderBackupManager: SharedFolderBackupManager? =
+        (application as? MyApplication)?.appContainer?.sharedFolderBackupManager,
 ) : AndroidViewModel(application) {
 
     private val backupManager =
@@ -98,13 +127,34 @@ class SystemSettingsViewModel(
             )
         }
 
+    private val backupAndCloudStatus =
+        combine(
+            automaticBackupManager?.state ?: MutableStateFlow(AutomaticBackupState()),
+            googleDriveBackupManager?.state ?: MutableStateFlow(GoogleDriveBackupState()),
+            sharedFolderBackupManager?.state ?: MutableStateFlow(SharedFolderBackupState()),
+            settingsRepository.debugFamilyOverrideFlow,
+            familyEntitlementProvider?.entitlementState ?: MutableStateFlow(FamilyEntitlementState()),
+        ) { autoBackup, driveState, sharedFolderState, debugFamilyOverride, entitlement ->
+            BackupAndCloudCombinedState(
+                autoBackup = autoBackup,
+                driveState = driveState,
+                sharedFolderState = sharedFolderState,
+                debugFamilyOverride = debugFamilyOverride,
+                entitlement = entitlement,
+            )
+        }
+
     val state: StateFlow<SystemSettingsState> =
         combine(
             generalSettings,
             systemOperationStatus,
-        ) {
-                settings,
-                status ->
+            backupAndCloudStatus,
+        ) { settings, status, backupAndCloud ->
+            val autoBackup = backupAndCloud.autoBackup
+            val driveState = backupAndCloud.driveState
+            val sharedFolderState = backupAndCloud.sharedFolderState
+            val debugFamilyOverride = backupAndCloud.debugFamilyOverride
+            val entitlement = backupAndCloud.entitlement
 
             SystemSettingsState(
                 speakOnTilePress =
@@ -143,10 +193,118 @@ class SystemSettingsViewModel(
                     status.operation.isResetting,
 
                 statusMessage =
-                    status.backupStatus,
+                    status.backupStatus
+                        ?: sharedFolderState.statusMessage
+                        ?: driveState.statusMessage
+                        ?: autoBackup.lastOperationMessage?.takeIf { autoBackup.isLastOperationSuccess == true },
 
                 errorMessage =
-                    status.operation.errorMessage,
+                    status.operation.errorMessage
+                        ?: sharedFolderState.errorMessage
+                        ?: driveState.errorMessage
+                        ?: autoBackup.lastOperationMessage?.takeIf { autoBackup.isLastOperationSuccess == false },
+
+                isDebugBuild =
+                    com.kon.myaacapp.BuildConfig.DEBUG,
+
+                debugFamilyOverrideActive =
+                    debugFamilyOverride,
+
+                hasFamilyEntitlement =
+                    entitlement.hasFamilyEntitlement,
+
+                isProfileCapEnforced =
+                    entitlement.isProfileCapEnforced,
+
+                autoBackupEnabled =
+                    autoBackup.isEnabled,
+
+                isAutoBackingUp =
+                    autoBackup.isBackingUp,
+
+                isAutoRestoring =
+                    autoBackup.isRestoring,
+
+                autoBackupSnapshots =
+                    autoBackup.snapshots,
+
+                pendingRestoreSnapshot =
+                    status.operation.pendingRestoreSnapshot,
+
+                autoBackupLastCheckedFormatted =
+                    autoBackup.formattedLastChecked,
+
+                autoBackupLastOutcome =
+                    autoBackup.lastOperationOutcome,
+
+                autoBackupLastMessage =
+                    autoBackup.lastOperationMessage,
+
+                isAutoBackupLastSuccess =
+                    autoBackup.isLastOperationSuccess,
+
+                driveBackupRole =
+                    driveState.role,
+
+                driveConnectedAccountEmail =
+                    driveState.connectedAccountEmail,
+
+                isDriveConnected =
+                    driveState.isConnected,
+
+                isDriveUploading =
+                    driveState.isUploading,
+
+                isDriveChecking =
+                    driveState.isChecking,
+
+                isDriveDownloading =
+                    driveState.isDownloading,
+
+                driveLastUploadFormatted =
+                    driveState.formattedLastUpload,
+
+                driveDownloadedSnapshot =
+                    driveState.downloadedSnapshot,
+
+                driveDownloadedSnapshotFormatted =
+                    driveState.formattedDownloadedSnapshotTimestamp,
+
+                driveStatusMessage =
+                    driveState.statusMessage,
+
+                driveErrorMessage =
+                    driveState.errorMessage,
+
+                sharedFolderUri =
+                    sharedFolderState.folderUri,
+
+                sharedFolderDisplayName =
+                    sharedFolderState.folderDisplayName,
+
+                isSharedFolderConfigured =
+                    sharedFolderState.isConfigured,
+
+                isSharedFolderAccessRevoked =
+                    sharedFolderState.isAccessRevoked,
+
+                isSharedFolderCopying =
+                    sharedFolderState.isCopying,
+
+                isSharedFolderChecking =
+                    sharedFolderState.isChecking,
+
+                isSharedFolderDownloading =
+                    sharedFolderState.isDownloading,
+
+                sharedFolderLastCopyFormatted =
+                    sharedFolderState.formattedLastCopy,
+
+                sharedFolderStatusMessage =
+                    sharedFolderState.statusMessage,
+
+                sharedFolderErrorMessage =
+                    sharedFolderState.errorMessage,
             )
         }.asStateFlow(
             scope = viewModelScope,
@@ -258,6 +416,199 @@ class SystemSettingsViewModel(
                     )
                 }
             }
+
+            is SystemSettingsAction.ToggleAutoBackups -> {
+                automaticBackupManager?.setAutomaticBackupsEnabled(action.enabled)
+            }
+
+            SystemSettingsAction.RunAutoBackupNow -> {
+                viewModelScope.launch {
+                    val result = automaticBackupManager?.runBackup(simulateFailure = false)
+                    result?.onSuccess { runResult ->
+                        emitEffect(SystemSettingsEffect.ShowStatusToast(runResult.message))
+                    }?.onFailure { error ->
+                        val msg = automaticBackupManager.state.value.lastOperationMessage
+                            ?: error.message
+                            ?: "Backup failed."
+                        emitEffect(SystemSettingsEffect.ShowError(msg))
+                    }
+                }
+            }
+
+            SystemSettingsAction.SimulateFailedAutoBackup -> {
+                viewModelScope.launch {
+                    val result = automaticBackupManager?.runBackup(simulateFailure = true)
+                    result?.onFailure { error ->
+                        val msg = automaticBackupManager.state.value.lastOperationMessage
+                            ?: error.message
+                            ?: "Simulated backup failure"
+                        emitEffect(SystemSettingsEffect.ShowError(msg))
+                    }
+                }
+            }
+
+            SystemSettingsAction.TriggerWorkManagerBackup -> {
+                automaticBackupManager?.triggerOneTimeWorkNow()
+            }
+
+            is SystemSettingsAction.PromptRestoreSnapshot -> {
+                operationState.update { currentState ->
+                    currentState.copy(pendingRestoreSnapshot = action.snapshot)
+                }
+            }
+
+            SystemSettingsAction.DismissRestoreSnapshot -> {
+                operationState.update { currentState ->
+                    currentState.copy(pendingRestoreSnapshot = null)
+                }
+            }
+
+            SystemSettingsAction.ConfirmRestoreSnapshot -> {
+                val snapshot = operationState.value.pendingRestoreSnapshot
+                operationState.update { currentState ->
+                    currentState.copy(pendingRestoreSnapshot = null)
+                }
+                if (snapshot != null) {
+                    viewModelScope.launch {
+                        val isCloudDownloaded = snapshot.file.absolutePath ==
+                            googleDriveBackupManager?.state?.value?.downloadedSnapshot?.file?.absolutePath
+                        val isSharedFolderDownloaded = snapshot.file.absolutePath ==
+                            sharedFolderBackupManager?.state?.value?.downloadedSnapshot?.file?.absolutePath
+
+                        val success = when {
+                            isCloudDownloaded -> googleDriveBackupManager?.restoreDownloadedSnapshot() == true
+                            isSharedFolderDownloaded -> sharedFolderBackupManager?.restoreDownloadedSnapshot() == true
+                            else -> automaticBackupManager?.restoreSnapshot(snapshot) == true
+                        }
+                        val msg = when {
+                            isCloudDownloaded ->
+                                googleDriveBackupManager?.state?.value?.statusMessage
+                                    ?: googleDriveBackupManager?.state?.value?.errorMessage
+                            isSharedFolderDownloaded ->
+                                sharedFolderBackupManager?.state?.value?.statusMessage
+                                    ?: sharedFolderBackupManager?.state?.value?.errorMessage
+                            else ->
+                                automaticBackupManager?.state?.value?.lastOperationMessage
+                        }
+                        if (success) {
+                            if (msg != null) {
+                                emitEffect(SystemSettingsEffect.ShowMessage(msg))
+                            }
+                        } else if (msg != null) {
+                            emitEffect(SystemSettingsEffect.ShowError(msg))
+                        }
+                    }
+                }
+            }
+
+            is SystemSettingsAction.ToggleDebugFamilyOverride -> {
+                viewModelScope.launch {
+                    settingsRepository.updateDebugFamilyOverride(action.enabled)
+                }
+            }
+
+            SystemSettingsAction.ConnectGoogleDriveClicked -> {
+                val intent = googleDriveBackupManager?.getSignInIntent()
+                if (intent != null) {
+                    viewModelScope.launch {
+                        emitEffect(SystemSettingsEffect.LaunchGoogleSignIn(intent))
+                    }
+                }
+            }
+
+            is SystemSettingsAction.GoogleSignInResultReceived -> {
+                val task = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(action.intent)
+                viewModelScope.launch {
+                    runCatching {
+                        val account = task.getResult(com.google.android.gms.common.api.ApiException::class.java)
+                        val email = account.email
+                        if (!email.isNullOrBlank()) {
+                            googleDriveBackupManager?.onAccountConnected(email)
+                        } else {
+                            val noAccount = getLocalizedString(R.string.drive_backup_no_account_selected)
+                            showError(noAccount)
+                        }
+                    }.onFailure { err ->
+                        Log.e("SystemSettingsVM", "Google Sign-In failed", err)
+                        val authErr = getLocalizedString(R.string.drive_backup_error_auth)
+                        showError("$authErr (${err.message})")
+                    }
+                }
+            }
+
+            SystemSettingsAction.DisconnectGoogleDriveClicked -> {
+                googleDriveBackupManager?.disconnect()
+            }
+
+            is SystemSettingsAction.SelectDriveBackupRole -> {
+                googleDriveBackupManager?.setRole(action.role)
+            }
+
+            SystemSettingsAction.CheckCloudBackupsNow -> {
+                viewModelScope.launch {
+                    googleDriveBackupManager?.checkForIncomingBackups()
+                }
+            }
+
+            SystemSettingsAction.QueueLatestSnapshotForUpload -> {
+                googleDriveBackupManager?.queueLatestLocalSnapshotForUpload()
+            }
+
+            SystemSettingsAction.RestoreDownloadedCloudSnapshot -> {
+                val downloaded = googleDriveBackupManager?.state?.value?.downloadedSnapshot
+                if (downloaded != null) {
+                    operationState.update { currentState ->
+                        currentState.copy(pendingRestoreSnapshot = downloaded)
+                    }
+                }
+            }
+
+            SystemSettingsAction.ChooseSharedFolderClicked -> {
+                emitEffect(SystemSettingsEffect.LaunchSharedFolderPicker)
+            }
+
+            is SystemSettingsAction.ShareFolderInDrive -> {
+                val recipient = action.recipient.trim()
+                val folder = sharedFolderBackupManager?.state?.value
+                val folderUri = folder?.folderUri
+                if (folderUri != null && folder.isConfigured && android.util.Patterns.EMAIL_ADDRESS.matcher(recipient).matches()) {
+                    emitEffect(
+                        SystemSettingsEffect.OpenDriveFolderSharing(
+                            folder = Uri.parse(folderUri),
+                            folderName = folder.folderDisplayName,
+                            recipient = recipient,
+                        ),
+                    )
+                }
+            }
+
+            is SystemSettingsAction.SharedFolderSelected -> {
+                sharedFolderBackupManager?.onFolderSelected(action.treeUri)
+            }
+
+            SystemSettingsAction.ClearSharedFolderClicked -> {
+                sharedFolderBackupManager?.clearSelectedFolder()
+            }
+
+            SystemSettingsAction.RestoreFromSharedFolder -> {
+                viewModelScope.launch {
+                    val snapshot = sharedFolderBackupManager?.checkForIncomingBackups()
+                    if (snapshot != null) {
+                        operationState.update { it.copy(pendingRestoreSnapshot = snapshot) }
+                    }
+                }
+            }
+
+            SystemSettingsAction.BackUpToSharedFolder -> {
+                viewModelScope.launch {
+                    sharedFolderBackupManager?.backUpToSharedFolder()?.onFailure {
+                        val message = automaticBackupManager?.state?.value?.lastOperationMessage
+                            ?: getLocalizedString(R.string.auto_backup_failed)
+                        emitEffect(SystemSettingsEffect.ShowError(message))
+                    }
+                }
+            }
+
         }
     }
 
@@ -614,6 +965,21 @@ class SystemSettingsViewModel(
         )
     }
 
+    private suspend fun getLocalizedString(
+        @androidx.annotation.StringRes resId: Int,
+    ): String {
+        val app = getApplication<Application>()
+        val localizedContext = if (settingsRepository.hasExplicitInterfaceLanguagePreference()) {
+            LocaleHelper.createLocalizedContext(
+                app,
+                settingsRepository.interfaceLanguageCodeFlow.first(),
+            )
+        } else {
+            app
+        }
+        return localizedContext.getString(resId)
+    }
+
     override fun onCleared() {
         languageDownloadHelper.unregister()
     }
@@ -639,6 +1005,7 @@ private data class SystemSettingsOperationState(
     val isSharing: Boolean = false,
     val isResetting: Boolean = false,
     val pendingLanguageRetryCode: String? = null,
+    val pendingRestoreSnapshot: AutomaticBackupSnapshot? = null,
     val errorMessage: String? = null,
 )
 

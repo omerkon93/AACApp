@@ -105,85 +105,105 @@ class BackupService(
         withContext(Dispatchers.IO) {
             operationMutex.withLock {
                 try {
-                    val activeBoardLanguage = resolveActiveBoardLanguageForExport()
-                    val exportedSettings = settingsRepository.readExportedBoardSettings(
-                        boardLanguageCodeOverride = activeBoardLanguage,
-                    )
-                    val writtenEntries = HashSet<String>()
-                    val extraMediaToWrite = LinkedHashMap<String, File>()
-
                     contentResolver.openOutputStream(uri)?.use { outputStream ->
-                        ZipOutputStream(outputStream.buffered(BUFFER_SIZE)).use { zos ->
-                            val baseDir = context.filesDir
-
-                            baseDir.walkTopDown()
-                                .filter { it.isFile }
-                                .forEach { file ->
-                                    val relativePath =
-                                        file.relativeTo(baseDir).path.replace("\\", "/")
-
-                                    if (relativePath.endsWith(".tmp", ignoreCase = true) ||
-                                        relativePath.endsWith(".bak", ignoreCase = true)
-                                    ) {
-                                        return@forEach
-                                    }
-
-                                    when {
-                                        relativePath.startsWith("profiles/") ||
-                                            relativePath.startsWith("audio_tiles/") ||
-                                            relativePath.startsWith("images/") -> {
-                                            writeFileEntryToZip(
-                                                zos = zos,
-                                                entryName = relativePath,
-                                                sourceFile = file,
-                                                writtenEntries = writtenEntries,
-                                            )
-                                        }
-
-                                        relativePath.startsWith("tiles/") -> {
-                                            writeTileEntryToZip(
-                                                zos = zos,
-                                                entryName = relativePath,
-                                                sourceFile = file,
-                                                writtenEntries = writtenEntries,
-                                                extraMediaToWrite = extraMediaToWrite,
-                                            )
-                                        }
-                                    }
-                                }
-
-                            extraMediaToWrite.forEach { (entryName, externalFile) ->
-                                if (entryName !in writtenEntries && externalFile.isFile) {
-                                    writeFileEntryToZip(
-                                        zos = zos,
-                                        entryName = entryName,
-                                        sourceFile = externalFile,
-                                        writtenEntries = writtenEntries,
-                                    )
-                                }
-                            }
-
-                            val manifest = BackupManifest(
-                                formatVersion = CURRENT_BACKUP_FORMAT_VERSION,
-                                exportedAtEpochMs = System.currentTimeMillis(),
-                                settings = exportedSettings,
-                            )
-                            if (writtenEntries.add(BACKUP_MANIFEST_FILE)) {
-                                zos.putNextEntry(ZipEntry(BACKUP_MANIFEST_FILE))
-                                zos.write(
-                                    snapshotJson.encodeToString(manifest).toByteArray(Charsets.UTF_8),
-                                )
-                                zos.closeEntry()
-                            }
-                        }
-                    } ?: return@withLock false
-                    true
+                        exportToStreamLocked(outputStream)
+                    } ?: false
                 } catch (e: Exception) {
                     Log.e(TAG, "Export failed", e)
                     false
                 }
             }
         }
+
+    suspend fun exportDatabase(targetFile: File): Boolean =
+        withContext(Dispatchers.IO) {
+            operationMutex.withLock {
+                try {
+                    targetFile.parentFile?.mkdirs()
+                    FileOutputStream(targetFile).use { outputStream ->
+                        exportToStreamLocked(outputStream)
+                    }
+                    true
+                } catch (e: Exception) {
+                    Log.e(TAG, "Export failed to file: ${targetFile.absolutePath}", e)
+                    false
+                }
+            }
+        }
+
+    private suspend fun exportToStreamLocked(outputStream: java.io.OutputStream): Boolean {
+        val activeBoardLanguage = resolveActiveBoardLanguageForExport()
+        val exportedSettings = settingsRepository.readExportedBoardSettings(
+            boardLanguageCodeOverride = activeBoardLanguage,
+        )
+        val writtenEntries = HashSet<String>()
+        val extraMediaToWrite = LinkedHashMap<String, File>()
+
+        ZipOutputStream(outputStream.buffered(BUFFER_SIZE)).use { zos ->
+            val baseDir = context.filesDir
+
+            baseDir.walkTopDown()
+                .filter { it.isFile }
+                .forEach { file ->
+                    val relativePath =
+                        file.relativeTo(baseDir).path.replace("\\", "/")
+
+                    if (relativePath.endsWith(".tmp", ignoreCase = true) ||
+                        relativePath.endsWith(".bak", ignoreCase = true)
+                    ) {
+                        return@forEach
+                    }
+
+                    when {
+                        relativePath.startsWith("profiles/") ||
+                            relativePath.startsWith("audio_tiles/") ||
+                            relativePath.startsWith("images/") -> {
+                            writeFileEntryToZip(
+                                zos = zos,
+                                entryName = relativePath,
+                                sourceFile = file,
+                                writtenEntries = writtenEntries,
+                            )
+                        }
+
+                        relativePath.startsWith("tiles/") -> {
+                            writeTileEntryToZip(
+                                zos = zos,
+                                entryName = relativePath,
+                                sourceFile = file,
+                                writtenEntries = writtenEntries,
+                                extraMediaToWrite = extraMediaToWrite,
+                            )
+                        }
+                    }
+                }
+
+            extraMediaToWrite.forEach { (entryName, externalFile) ->
+                if (entryName !in writtenEntries && externalFile.isFile) {
+                    writeFileEntryToZip(
+                        zos = zos,
+                        entryName = entryName,
+                        sourceFile = externalFile,
+                        writtenEntries = writtenEntries,
+                    )
+                }
+            }
+
+            val manifest = BackupManifest(
+                formatVersion = CURRENT_BACKUP_FORMAT_VERSION,
+                exportedAtEpochMs = System.currentTimeMillis(),
+                settings = exportedSettings,
+            )
+            if (writtenEntries.add(BACKUP_MANIFEST_FILE)) {
+                zos.putNextEntry(ZipEntry(BACKUP_MANIFEST_FILE))
+                zos.write(
+                    snapshotJson.encodeToString(manifest).toByteArray(Charsets.UTF_8),
+                )
+                zos.closeEntry()
+            }
+        }
+        return true
+    }
 
     /**
      * Recovers an interrupted restore if the app died during commit or rollback.
@@ -259,6 +279,40 @@ class BackupService(
                     )
                 } catch (e: Exception) {
                     Log.e(TAG, "Import failed", e)
+                    cleanupStagingOnly()
+                    RestoreReport(success = false)
+                }
+            }
+        }
+
+    suspend fun importDatabaseWithReport(
+        file: File,
+        onApplyStep: (suspend (RestoreApplyStep) -> Unit)? = null,
+        onCommittedReload: (suspend () -> Unit)? = null,
+        onRollbackReload: (suspend () -> Unit)? = null,
+    ): RestoreReport =
+        withContext(Dispatchers.IO) {
+            operationMutex.withLock {
+                try {
+                    val staged = file.inputStream().use { inputStream ->
+                        stageAndValidateZip(
+                            inputStream = inputStream,
+                            preserveProfiles = false,
+                        )
+                    }
+                    if (staged == null) {
+                        cleanupStagingOnly()
+                        return@withLock RestoreReport(success = false)
+                    }
+
+                    commitStagedRestoreLocked(
+                        staged = staged,
+                        onApplyStep = onApplyStep,
+                        onCommittedReload = onCommittedReload,
+                        onRollbackReload = onRollbackReload,
+                    )
+                } catch (e: Exception) {
+                    Log.e(TAG, "Import failed from file: ${file.absolutePath}", e)
                     cleanupStagingOnly()
                     RestoreReport(success = false)
                 }

@@ -48,8 +48,15 @@ class MainActivity : ComponentActivity() {
         SplitCompat.installActivity(this)
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as? MyApplication)?.appContainer?.sharedFolderBackupManager?.onAppForegrounded()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        (application as? MyApplication)?.appContainer?.googleDriveBackupManager?.onAppOpened()
 
         enableEdgeToEdge()
         setContent {

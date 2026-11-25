@@ -10,6 +10,7 @@ import com.kon.myaacapp.domain.entitlement.FamilyUpgradeOutcome
 import com.kon.myaacapp.domain.entitlement.ProfileLimitPolicy
 import com.kon.myaacapp.domain.entitlement.ProfilePlanTier
 import com.kon.myaacapp.domain.entitlement.SubscriptionBillingState
+import com.kon.myaacapp.data.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,7 @@ class PlayBillingFamilyEntitlementProvider(
     private val retryDelayMsProvider: (Int) -> Long = { attempt ->
         2_000L * (1 shl (attempt - 1))
     },
+    private val settingsRepository: SettingsRepository? = null,
 ) : FamilyEntitlementProvider {
 
     private val operationMutex = Mutex()
@@ -52,6 +54,29 @@ class PlayBillingFamilyEntitlementProvider(
                 isCachedOfflineEntitlement = cachedActive,
             ),
         )
+
+        if (com.kon.myaacapp.BuildConfig.DEBUG && settingsRepository != null) {
+            scope.launch {
+                settingsRepository.debugFamilyOverrideFlow.collect { overrideActive ->
+                    _entitlementState.update { current ->
+                        if (overrideActive) {
+                            current.copy(
+                                tier = ProfilePlanTier.FAMILY,
+                                subscriptionState = SubscriptionBillingState.ACTIVE,
+                                isAutoRenewing = true,
+                            )
+                        } else {
+                            val cached = cache.read()
+                            current.copy(
+                                tier = cached.tier,
+                                subscriptionState = cached.subscriptionState,
+                                isAutoRenewing = cached.isAutoRenewing,
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         gateway.setPurchasesUpdateListener { billingResult, purchases ->
             scope.launch {
@@ -390,6 +415,18 @@ class PlayBillingFamilyEntitlementProvider(
         }
 
         // Authoritative OK response from Play with no active/pending Family subscription.
+        if (com.kon.myaacapp.BuildConfig.DEBUG && settingsRepository?.readDebugFamilyOverride() == true) {
+            _entitlementState.update { current ->
+                current.copy(
+                    tier = ProfilePlanTier.FAMILY,
+                    subscriptionState = SubscriptionBillingState.ACTIVE,
+                    isAutoRenewing = true,
+                    hasPendingPurchase = false,
+                )
+            }
+            return
+        }
+
         val hadPreviousFamilyEntitlement =
             _entitlementState.value.tier == ProfilePlanTier.FAMILY ||
                 cache.read().tier == ProfilePlanTier.FAMILY

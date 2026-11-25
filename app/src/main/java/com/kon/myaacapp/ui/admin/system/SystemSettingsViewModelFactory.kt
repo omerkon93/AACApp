@@ -6,7 +6,11 @@ import androidx.lifecycle.ViewModelProvider
 import com.kon.myaacapp.data.repository.AACRepository
 import com.kon.myaacapp.data.repository.ProfileRepository
 import com.kon.myaacapp.data.repository.SettingsRepository
+import com.kon.myaacapp.domain.entitlement.FamilyEntitlementProvider
+import com.kon.myaacapp.service.backup.AutomaticBackupManager
 import com.kon.myaacapp.service.backup.BackupService
+import com.kon.myaacapp.service.backup.GoogleDriveBackupManager
+import com.kon.myaacapp.service.backup.SharedFolderBackupManager
 
 class SystemSettingsViewModelFactory(
     private val application: Application,
@@ -14,6 +18,10 @@ class SystemSettingsViewModelFactory(
     private val aacRepository: AACRepository,
     private val profileRepository: ProfileRepository,
     private val backupService: BackupService,
+    private val automaticBackupManager: AutomaticBackupManager? = null,
+    private val familyEntitlementProvider: FamilyEntitlementProvider? = null,
+    private val googleDriveBackupManager: GoogleDriveBackupManager? = null,
+    private val sharedFolderBackupManager: SharedFolderBackupManager? = null,
 ) : ViewModelProvider.Factory {
 
     override fun <T : ViewModel> create(
@@ -33,6 +41,10 @@ class SystemSettingsViewModelFactory(
                 profileRepository =
                     profileRepository,
                 backupService = backupService,
+                automaticBackupManager = automaticBackupManager,
+                familyEntitlementProvider = familyEntitlementProvider,
+                googleDriveBackupManager = googleDriveBackupManager,
+                sharedFolderBackupManager = sharedFolderBackupManager,
             ) as T
         }
 

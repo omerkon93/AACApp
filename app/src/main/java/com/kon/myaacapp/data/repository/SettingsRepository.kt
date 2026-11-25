@@ -7,8 +7,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.kon.myaacapp.core.locale.LocaleHelper
 import com.kon.myaacapp.domain.service.Gender
@@ -19,6 +20,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import java.io.IOException
+
+enum class DriveBackupRole {
+    NONE,
+    SENDER,
+    RECEIVER,
+}
 
 @Serializable
 data class ExportedBoardSettings(
@@ -109,6 +116,33 @@ class SettingsRepository(
         val ACTIVE_PROFILE_ID = stringPreferencesKey("active_profile_id")
         val SELECTED_CUSTOM_PROFILE_ID = stringPreferencesKey("selected_custom_profile_id")
         val FREE_CUSTOM_PROFILE_LOCKED = booleanPreferencesKey("free_custom_profile_locked")
+        val AUTOMATIC_BACKUPS_ENABLED = booleanPreferencesKey("automatic_backups_enabled")
+        val AUTOMATIC_BACKUP_LAST_CHECKED_EPOCH_MS = longPreferencesKey("automatic_backup_last_checked_epoch_ms")
+        val DEBUG_FAMILY_OVERRIDE = booleanPreferencesKey("debug_family_override")
+        val DRIVE_BACKUP_ROLE = stringPreferencesKey("drive_backup_role")
+        val DRIVE_ACCOUNT_EMAIL = stringPreferencesKey("drive_account_email")
+        val DRIVE_PENDING_UPLOAD_PATH = stringPreferencesKey("drive_pending_upload_path")
+        val DRIVE_LAST_UPLOADED_FINGERPRINT = stringPreferencesKey("drive_last_uploaded_fingerprint")
+        val DRIVE_LAST_UPLOADED_EPOCH_MS = longPreferencesKey("drive_last_uploaded_epoch_ms")
+        val DRIVE_LAST_DOWNLOADED_FILE_ID = stringPreferencesKey("drive_last_downloaded_file_id")
+        val DRIVE_DOWNLOADED_SNAPSHOT_PATH = stringPreferencesKey("drive_downloaded_snapshot_path")
+        val DRIVE_DOWNLOADED_SNAPSHOT_TIMESTAMP = longPreferencesKey("drive_downloaded_snapshot_timestamp")
+        val DRIVE_DOWNLOADED_SNAPSHOT_FINGERPRINT = stringPreferencesKey("drive_downloaded_snapshot_fingerprint")
+        val DRIVE_LAST_STATUS_MESSAGE = stringPreferencesKey("drive_last_status_message")
+        val DRIVE_LAST_ERROR_MESSAGE = stringPreferencesKey("drive_last_error_message")
+
+        val SHARED_FOLDER_URI = stringPreferencesKey("shared_folder_uri")
+        val SHARED_FOLDER_DISPLAY_NAME = stringPreferencesKey("shared_folder_display_name")
+        val SHARED_FOLDER_PENDING_COPY_PATH = stringPreferencesKey("shared_folder_pending_copy_path")
+        val SHARED_FOLDER_LAST_COPIED_FINGERPRINT = stringPreferencesKey("shared_folder_last_copied_fingerprint")
+        val SHARED_FOLDER_LAST_COPIED_EPOCH_MS = longPreferencesKey("shared_folder_last_copied_epoch_ms")
+        val SHARED_FOLDER_LAST_DOWNLOADED_NAME = stringPreferencesKey("shared_folder_last_downloaded_name")
+        val SHARED_FOLDER_DOWNLOADED_SNAPSHOT_PATH = stringPreferencesKey("shared_folder_downloaded_snapshot_path")
+        val SHARED_FOLDER_DOWNLOADED_SNAPSHOT_TIMESTAMP = longPreferencesKey("shared_folder_downloaded_snapshot_timestamp")
+        val SHARED_FOLDER_DOWNLOADED_SNAPSHOT_FINGERPRINT = stringPreferencesKey("shared_folder_downloaded_snapshot_fingerprint")
+        val SHARED_FOLDER_LAST_STATUS_MESSAGE = stringPreferencesKey("shared_folder_last_status_message")
+        val SHARED_FOLDER_LAST_ERROR_MESSAGE = stringPreferencesKey("shared_folder_last_error_message")
+        val SHARED_FOLDER_ACCESS_REVOKED = booleanPreferencesKey("shared_folder_access_revoked")
 
         // 👉 NEW LAYOUT SETTINGS KEYS
         val GRID_TILE_SCALE = floatPreferencesKey("grid_tile_scale")
@@ -240,6 +274,163 @@ class SettingsRepository(
     val isLanguageSeparationMigratedFlow: Flow<Boolean> = basePreferencesFlow
         .map { preferences ->
             preferences[PreferencesKeys.LANGUAGE_SEPARATION_MIGRATED] ?: false
+        }
+        .distinctUntilChanged()
+
+    val automaticBackupsEnabledFlow: Flow<Boolean> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.AUTOMATIC_BACKUPS_ENABLED] ?: false
+        }
+        .distinctUntilChanged()
+
+    val automaticBackupLastCheckedEpochMsFlow: Flow<Long?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.AUTOMATIC_BACKUP_LAST_CHECKED_EPOCH_MS]
+        }
+        .distinctUntilChanged()
+
+    val debugFamilyOverrideFlow: Flow<Boolean> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DEBUG_FAMILY_OVERRIDE] ?: false
+        }
+        .distinctUntilChanged()
+
+    val driveBackupRoleFlow: Flow<DriveBackupRole> = basePreferencesFlow
+        .map { preferences ->
+            val raw = preferences[PreferencesKeys.DRIVE_BACKUP_ROLE]
+            DriveBackupRole.entries.firstOrNull { it.name == raw } ?: DriveBackupRole.NONE
+        }
+        .distinctUntilChanged()
+
+    val driveAccountEmailFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_ACCOUNT_EMAIL]
+        }
+        .distinctUntilChanged()
+
+    val drivePendingUploadPathFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_PENDING_UPLOAD_PATH]
+        }
+        .distinctUntilChanged()
+
+    val driveLastUploadedFingerprintFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_LAST_UPLOADED_FINGERPRINT]
+        }
+        .distinctUntilChanged()
+
+    val driveLastUploadedEpochMsFlow: Flow<Long?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_LAST_UPLOADED_EPOCH_MS]
+        }
+        .distinctUntilChanged()
+
+    val driveLastDownloadedFileIdFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_LAST_DOWNLOADED_FILE_ID]
+        }
+        .distinctUntilChanged()
+
+    val driveDownloadedSnapshotPathFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_DOWNLOADED_SNAPSHOT_PATH]
+        }
+        .distinctUntilChanged()
+
+    val driveDownloadedSnapshotTimestampFlow: Flow<Long?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_DOWNLOADED_SNAPSHOT_TIMESTAMP]
+        }
+        .distinctUntilChanged()
+
+    val driveDownloadedSnapshotFingerprintFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_DOWNLOADED_SNAPSHOT_FINGERPRINT]
+        }
+        .distinctUntilChanged()
+
+    val driveLastStatusMessageFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_LAST_STATUS_MESSAGE]
+        }
+        .distinctUntilChanged()
+
+    val driveLastErrorMessageFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.DRIVE_LAST_ERROR_MESSAGE]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderUriFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_URI]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderDisplayNameFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_DISPLAY_NAME]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderPendingCopyPathFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_PENDING_COPY_PATH]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderLastCopiedFingerprintFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_LAST_COPIED_FINGERPRINT]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderLastCopiedEpochMsFlow: Flow<Long?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_LAST_COPIED_EPOCH_MS]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderLastDownloadedNameFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_LAST_DOWNLOADED_NAME]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderDownloadedSnapshotPathFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_DOWNLOADED_SNAPSHOT_PATH]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderDownloadedSnapshotTimestampFlow: Flow<Long?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_DOWNLOADED_SNAPSHOT_TIMESTAMP]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderDownloadedSnapshotFingerprintFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_DOWNLOADED_SNAPSHOT_FINGERPRINT]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderLastStatusMessageFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_LAST_STATUS_MESSAGE]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderLastErrorMessageFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_LAST_ERROR_MESSAGE]
+        }
+        .distinctUntilChanged()
+
+    val sharedFolderAccessRevokedFlow: Flow<Boolean> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_ACCESS_REVOKED] ?: false
         }
         .distinctUntilChanged()
 
@@ -397,6 +588,200 @@ class SettingsRepository(
                 preferences.remove(PreferencesKeys.SELECTED_CUSTOM_PROFILE_ID)
             }
             preferences[PreferencesKeys.FREE_CUSTOM_PROFILE_LOCKED] = isFreeSlotLocked
+        }
+    }
+
+    suspend fun readDebugFamilyOverride(): Boolean {
+        val preferences = basePreferencesFlow.first()
+        return preferences[PreferencesKeys.DEBUG_FAMILY_OVERRIDE] ?: false
+    }
+
+    suspend fun updateAutomaticBackupsEnabled(enabled: Boolean) {
+        store.edit { preferences ->
+            preferences[PreferencesKeys.AUTOMATIC_BACKUPS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateAutomaticBackupLastCheckedEpochMs(epochMs: Long) {
+        store.edit { preferences ->
+            preferences[PreferencesKeys.AUTOMATIC_BACKUP_LAST_CHECKED_EPOCH_MS] = epochMs
+        }
+    }
+
+    suspend fun updateDebugFamilyOverride(enabled: Boolean) {
+        store.edit { preferences ->
+            preferences[PreferencesKeys.DEBUG_FAMILY_OVERRIDE] = enabled
+        }
+    }
+
+    suspend fun updateDriveBackupRole(role: DriveBackupRole) {
+        store.edit { preferences ->
+            preferences[PreferencesKeys.DRIVE_BACKUP_ROLE] = role.name
+        }
+    }
+
+    suspend fun updateDriveAccountEmail(email: String?) {
+        store.edit { preferences ->
+            if (email == null) {
+                preferences.remove(PreferencesKeys.DRIVE_ACCOUNT_EMAIL)
+            } else {
+                preferences[PreferencesKeys.DRIVE_ACCOUNT_EMAIL] = email
+            }
+        }
+    }
+
+    suspend fun updateDrivePendingUploadPath(path: String?) {
+        store.edit { preferences ->
+            if (path == null) {
+                preferences.remove(PreferencesKeys.DRIVE_PENDING_UPLOAD_PATH)
+            } else {
+                preferences[PreferencesKeys.DRIVE_PENDING_UPLOAD_PATH] = path
+            }
+        }
+    }
+
+    suspend fun updateDriveLastUploadedSnapshot(fingerprint: String?, epochMs: Long?) {
+        store.edit { preferences ->
+            if (fingerprint == null) {
+                preferences.remove(PreferencesKeys.DRIVE_LAST_UPLOADED_FINGERPRINT)
+            } else {
+                preferences[PreferencesKeys.DRIVE_LAST_UPLOADED_FINGERPRINT] = fingerprint
+            }
+            if (epochMs == null) {
+                preferences.remove(PreferencesKeys.DRIVE_LAST_UPLOADED_EPOCH_MS)
+            } else {
+                preferences[PreferencesKeys.DRIVE_LAST_UPLOADED_EPOCH_MS] = epochMs
+            }
+        }
+    }
+
+    suspend fun updateDriveDownloadedSnapshot(
+        path: String?,
+        timestampMs: Long?,
+        fingerprint: String?,
+        fileId: String?,
+    ) {
+        store.edit { preferences ->
+            if (path == null) {
+                preferences.remove(PreferencesKeys.DRIVE_DOWNLOADED_SNAPSHOT_PATH)
+                preferences.remove(PreferencesKeys.DRIVE_DOWNLOADED_SNAPSHOT_TIMESTAMP)
+                preferences.remove(PreferencesKeys.DRIVE_DOWNLOADED_SNAPSHOT_FINGERPRINT)
+            } else {
+                preferences[PreferencesKeys.DRIVE_DOWNLOADED_SNAPSHOT_PATH] = path
+                if (timestampMs != null) {
+                    preferences[PreferencesKeys.DRIVE_DOWNLOADED_SNAPSHOT_TIMESTAMP] = timestampMs
+                }
+                if (fingerprint != null) {
+                    preferences[PreferencesKeys.DRIVE_DOWNLOADED_SNAPSHOT_FINGERPRINT] = fingerprint
+                }
+            }
+            if (fileId != null) {
+                preferences[PreferencesKeys.DRIVE_LAST_DOWNLOADED_FILE_ID] = fileId
+            }
+        }
+    }
+
+    suspend fun updateDriveSyncStatus(statusMessage: String?, errorMessage: String?) {
+        store.edit { preferences ->
+            if (statusMessage == null) {
+                preferences.remove(PreferencesKeys.DRIVE_LAST_STATUS_MESSAGE)
+            } else {
+                preferences[PreferencesKeys.DRIVE_LAST_STATUS_MESSAGE] = statusMessage
+            }
+            if (errorMessage == null) {
+                preferences.remove(PreferencesKeys.DRIVE_LAST_ERROR_MESSAGE)
+            } else {
+                preferences[PreferencesKeys.DRIVE_LAST_ERROR_MESSAGE] = errorMessage
+            }
+        }
+    }
+
+    suspend fun updateSharedFolderConfig(uri: String?, displayName: String?, accessRevoked: Boolean = false) {
+        store.edit { preferences ->
+            if (uri == null) {
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_URI)
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_DISPLAY_NAME)
+            } else {
+                preferences[PreferencesKeys.SHARED_FOLDER_URI] = uri
+                if (displayName != null) {
+                    preferences[PreferencesKeys.SHARED_FOLDER_DISPLAY_NAME] = displayName
+                } else {
+                    preferences.remove(PreferencesKeys.SHARED_FOLDER_DISPLAY_NAME)
+                }
+            }
+            preferences[PreferencesKeys.SHARED_FOLDER_ACCESS_REVOKED] = accessRevoked
+        }
+    }
+
+    suspend fun updateSharedFolderAccessRevoked(revoked: Boolean) {
+        store.edit { preferences ->
+            preferences[PreferencesKeys.SHARED_FOLDER_ACCESS_REVOKED] = revoked
+        }
+    }
+
+    suspend fun updateSharedFolderPendingCopyPath(path: String?) {
+        store.edit { preferences ->
+            if (path == null) {
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_PENDING_COPY_PATH)
+            } else {
+                preferences[PreferencesKeys.SHARED_FOLDER_PENDING_COPY_PATH] = path
+            }
+        }
+    }
+
+    suspend fun updateSharedFolderLastCopiedSnapshot(fingerprint: String?, epochMs: Long?) {
+        store.edit { preferences ->
+            if (fingerprint == null) {
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_LAST_COPIED_FINGERPRINT)
+            } else {
+                preferences[PreferencesKeys.SHARED_FOLDER_LAST_COPIED_FINGERPRINT] = fingerprint
+            }
+            if (epochMs == null) {
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_LAST_COPIED_EPOCH_MS)
+            } else {
+                preferences[PreferencesKeys.SHARED_FOLDER_LAST_COPIED_EPOCH_MS] = epochMs
+            }
+        }
+    }
+
+    suspend fun updateSharedFolderDownloadedSnapshot(
+        path: String?,
+        timestampMs: Long?,
+        fingerprint: String?,
+        fileName: String?,
+    ) {
+        store.edit { preferences ->
+            if (path == null) {
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_DOWNLOADED_SNAPSHOT_PATH)
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_DOWNLOADED_SNAPSHOT_TIMESTAMP)
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_DOWNLOADED_SNAPSHOT_FINGERPRINT)
+            } else {
+                preferences[PreferencesKeys.SHARED_FOLDER_DOWNLOADED_SNAPSHOT_PATH] = path
+                if (timestampMs != null) {
+                    preferences[PreferencesKeys.SHARED_FOLDER_DOWNLOADED_SNAPSHOT_TIMESTAMP] = timestampMs
+                }
+                if (fingerprint != null) {
+                    preferences[PreferencesKeys.SHARED_FOLDER_DOWNLOADED_SNAPSHOT_FINGERPRINT] = fingerprint
+                }
+            }
+            if (fileName != null) {
+                preferences[PreferencesKeys.SHARED_FOLDER_LAST_DOWNLOADED_NAME] = fileName
+            }
+        }
+    }
+
+    suspend fun updateSharedFolderSyncStatus(statusMessage: String?, errorMessage: String?) {
+        store.edit { preferences ->
+            if (statusMessage == null) {
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_LAST_STATUS_MESSAGE)
+            } else {
+                preferences[PreferencesKeys.SHARED_FOLDER_LAST_STATUS_MESSAGE] = statusMessage
+            }
+            if (errorMessage == null) {
+                preferences.remove(PreferencesKeys.SHARED_FOLDER_LAST_ERROR_MESSAGE)
+            } else {
+                preferences[PreferencesKeys.SHARED_FOLDER_LAST_ERROR_MESSAGE] = errorMessage
+            }
         }
     }
 

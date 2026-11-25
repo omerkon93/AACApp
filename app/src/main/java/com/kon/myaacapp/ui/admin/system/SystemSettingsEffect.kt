@@ -25,7 +25,23 @@ sealed interface SystemSettingsEffect {
         val message: String,
     ) : SystemSettingsEffect
 
+    data class ShowStatusToast(
+        val message: String,
+    ) : SystemSettingsEffect
+
     data class ShowError(
         val message: String,
+    ) : SystemSettingsEffect
+
+    data class LaunchGoogleSignIn(
+        val intent: android.content.Intent,
+    ) : SystemSettingsEffect
+
+    data object LaunchSharedFolderPicker : SystemSettingsEffect
+
+    data class OpenDriveFolderSharing(
+        val folder: Uri,
+        val folderName: String?,
+        val recipient: String,
     ) : SystemSettingsEffect
 }

@@ -1,7 +1,14 @@
 package com.kon.myaacapp.app
 
 import com.kon.myaacapp.domain.service.AppStartupCoordinator
+import com.kon.myaacapp.service.backup.AutomaticBackupManager
 import com.kon.myaacapp.service.backup.BackupService
+import com.kon.myaacapp.service.backup.GoogleDriveBackupManager
+import com.kon.myaacapp.service.backup.GoogleDriveClient
+import com.kon.myaacapp.service.backup.GoogleDriveClientImpl
+import com.kon.myaacapp.service.backup.SafSharedFolderStorageClient
+import com.kon.myaacapp.service.backup.SharedFolderBackupManager
+import com.kon.myaacapp.service.backup.SharedFolderStorageClient
 import android.app.Activity
 import android.app.Application
 import com.kon.myaacapp.BuildConfig
@@ -75,6 +82,7 @@ class AppContainer(
             ),
             cache = SharedPrefsFamilyEntitlementCache(application),
             scope = applicationScope,
+            settingsRepository = settingsRepository,
         )
 
     val profileRepository: ProfileRepository =
@@ -99,6 +107,40 @@ class AppContainer(
             repository = aacRepository,
             database = database,
             settingsRepository = settingsRepository,
+        )
+
+    val automaticBackupManager: AutomaticBackupManager =
+        AutomaticBackupManager(
+            context = application,
+            backupService = backupService,
+            profileRepository = profileRepository,
+            aacRepository = aacRepository,
+            settingsRepository = settingsRepository,
+            scope = applicationScope,
+        )
+
+    val googleDriveClient: GoogleDriveClient =
+        GoogleDriveClientImpl(application)
+
+    val googleDriveBackupManager: GoogleDriveBackupManager =
+        GoogleDriveBackupManager(
+            context = application,
+            googleDriveClient = googleDriveClient,
+            automaticBackupManager = automaticBackupManager,
+            settingsRepository = settingsRepository,
+            scope = applicationScope,
+        )
+
+    val sharedFolderStorageClient: SharedFolderStorageClient =
+        SafSharedFolderStorageClient(application)
+
+    val sharedFolderBackupManager: SharedFolderBackupManager =
+        SharedFolderBackupManager(
+            context = application,
+            storageClient = sharedFolderStorageClient,
+            automaticBackupManager = automaticBackupManager,
+            settingsRepository = settingsRepository,
+            scope = applicationScope,
         )
 
     val startupCoordinator:
@@ -260,6 +302,10 @@ class AppContainer(
             aacRepository = aacRepository,
             profileRepository = profileRepository,
             backupService = backupService,
+            automaticBackupManager = automaticBackupManager,
+            familyEntitlementProvider = familyEntitlementProvider,
+            googleDriveBackupManager = googleDriveBackupManager,
+            sharedFolderBackupManager = sharedFolderBackupManager,
         )
 
     val communicationViewModelFactory:
