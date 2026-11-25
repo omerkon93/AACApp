@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -58,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import com.kon.myaacapp.R
 import com.kon.myaacapp.core.locale.DownloadStatus
 import com.kon.myaacapp.domain.service.Gender
+import com.kon.myaacapp.ui.admin.components.AdminTutorial
+import com.kon.myaacapp.ui.admin.components.AdminTutorialDialog
 
 @Composable
 fun AdminSystemSettings(
@@ -65,12 +68,22 @@ fun AdminSystemSettings(
     onAction: (SystemSettingsAction) -> Unit,
 ) {
     var showBackupStorageSetup by rememberSaveable { mutableStateOf(false) }
-    var driveTutorial by rememberSaveable { mutableStateOf<DriveTutorial?>(null) }
+    var driveTutorial by rememberSaveable { mutableStateOf<AdminTutorial?>(null) }
     var showDriveShare by rememberSaveable { mutableStateOf(false) }
     var driveShareEmail by rememberSaveable { mutableStateOf("") }
     val activeTutorial = driveTutorial
     if (com.kon.myaacapp.BuildConfig.DEBUG && activeTutorial != null) {
-        DriveBackupTutorialDialog(tutorial = activeTutorial, onDismiss = { driveTutorial = null })
+        key(activeTutorial) {
+            AdminTutorialDialog(
+                tutorial = activeTutorial,
+                onDismiss = { driveTutorial = null },
+                onTroubleshoot = if (activeTutorial == AdminTutorial.SharedFolderConnection) {
+                    { driveTutorial = AdminTutorial.SharedFolderTroubleshooting }
+                } else {
+                    null
+                },
+            )
+        }
     } else if (showBackupStorageSetup) {
         AlertDialog(
             onDismissRequest = { showBackupStorageSetup = false },
@@ -82,13 +95,13 @@ fun AdminSystemSettings(
                 ) {
                     if (state.languageCode == "he" && com.kon.myaacapp.BuildConfig.DEBUG) {
                         TextButton(
-                            onClick = { driveTutorial = DriveTutorial.FolderSetup },
+                            onClick = { driveTutorial = AdminTutorial.FolderSetup },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(stringResource(R.string.profile_folder_guide_title))
                         }
                         TextButton(
-                            onClick = { driveTutorial = DriveTutorial.SharedFolderConnection },
+                            onClick = { driveTutorial = AdminTutorial.SharedFolderConnection },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(stringResource(R.string.profile_connection_guide_title))
@@ -99,9 +112,9 @@ fun AdminSystemSettings(
                             TextButton(
                                 onClick = {
                                     driveTutorial = if (state.languageCode == "he") {
-                                        DriveTutorial.HebrewSharing
+                                        AdminTutorial.HebrewSharing
                                     } else {
-                                        DriveTutorial.Sharing
+                                        AdminTutorial.Sharing
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -1003,6 +1016,16 @@ fun AdminSystemSettings(
                             Icon(Icons.Default.Share, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.shared_folder_share_title))
+                        }
+
+                        if (state.languageCode == "he" && com.kon.myaacapp.BuildConfig.DEBUG) {
+                            TextButton(
+                                onClick = { driveTutorial = AdminTutorial.SaveAndLoad },
+                                enabled = !state.isBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.profile_transfer_guide_title))
+                            }
                         }
 
                         if (state.sharedFolderLastCopyFormatted != null) {

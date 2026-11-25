@@ -1,4 +1,4 @@
-package com.kon.myaacapp.ui.admin.system
+package com.kon.myaacapp.ui.admin.components
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.Image
@@ -75,8 +75,8 @@ private val SharedFolderConnectionSteps = listOf(
     R.string.profile_connection_guide_allow,
 )
 
-internal enum class DriveTutorial(
-    val imagePrefix: String,
+internal enum class AdminTutorial(
+    val imageNames: List<String>,
     val steps: List<Int>,
     val title: Int? = null,
 ) {
@@ -88,18 +88,139 @@ internal enum class DriveTutorial(
         SharedFolderConnectionSteps,
         R.string.profile_connection_guide_title,
     ),
+    SaveAndLoad(
+        "drive_profile_transfer",
+        listOf(
+            R.string.profile_transfer_guide_save,
+            R.string.profile_transfer_guide_check_save,
+            R.string.profile_transfer_guide_load,
+            R.string.profile_transfer_guide_confirm,
+        ),
+        R.string.profile_transfer_guide_title,
+    ),
+    AddHomeTile(
+        "home_add_tile",
+        listOf(
+            R.string.home_add_tile_guide_pick_slot,
+            R.string.home_add_tile_guide_existing,
+            R.string.home_add_tile_guide_new,
+            R.string.home_add_tile_guide_save,
+        ),
+        R.string.home_add_tile_guide_title,
+    ),
+    EditHomeTile(
+        "home_edit_tile",
+        listOf(
+            R.string.home_edit_tile_guide_pencil,
+            R.string.home_edit_tile_guide_action,
+            R.string.home_edit_tile_guide_save,
+        ),
+        R.string.home_edit_tile_guide_title,
+    ),
+    HomeTileTypes(
+        "home_tile_types",
+        listOf(
+            R.string.home_tile_types_guide_menu,
+            R.string.home_tile_types_guide_basic,
+            R.string.home_tile_types_guide_folder,
+            R.string.home_tile_types_guide_connector,
+            R.string.home_tile_types_guide_quick,
+            R.string.home_tile_types_guide_destination,
+        ),
+        R.string.home_tile_types_guide_title,
+    ),
+    ArrangeHomeTiles(
+        "home_arrange_tiles",
+        listOf(
+            R.string.home_arrange_guide_hold,
+            R.string.home_arrange_guide_drag,
+            R.string.home_arrange_guide_release,
+        ),
+        R.string.home_arrange_guide_title,
+    ),
+    FindTiles(
+        "tile_find",
+        listOf(
+            R.string.tile_find_guide_search,
+            R.string.tile_find_guide_open_filters,
+            R.string.tile_find_guide_apply_filters,
+            R.string.tile_find_guide_disable_filters,
+        ),
+        R.string.tile_find_guide_title,
+    ),
+    SystemPreferences(
+        "system_preferences",
+        listOf(
+            R.string.system_preferences_guide_speech,
+            R.string.system_preferences_guide_gender,
+            R.string.system_preferences_guide_language,
+        ),
+        R.string.system_preferences_guide_title,
+    ),
+    SystemProfileFile(
+        "system_profile_file",
+        listOf(
+            R.string.system_profile_file_guide_save,
+            R.string.system_profile_file_guide_destination,
+            R.string.system_profile_file_guide_load,
+            R.string.system_profile_file_guide_select,
+        ),
+        R.string.system_profile_file_guide_title,
+    ),
+    ManageProfiles(
+        "system_manage_profiles",
+        listOf(
+            R.string.profile_management_guide_open,
+            R.string.profile_management_guide_new,
+            R.string.profile_management_guide_layout,
+            R.string.profile_management_guide_language,
+            R.string.profile_management_guide_switch,
+            R.string.profile_management_guide_delete,
+            R.string.profile_management_guide_confirm_delete,
+        ),
+        R.string.profile_management_guide_title,
+    ),
+    SharedFolderTroubleshooting(
+        imageNames = listOf(
+            "drive_folder_setup_4",
+            "drive_folder_connection_3",
+            "drive_sharing_hebrew_10",
+            "drive_folder_connection_4",
+            "drive_folder_connection_5",
+            "drive_folder_connection_6",
+        ),
+        steps = listOf(
+            R.string.profile_troubleshooting_guide_account,
+            R.string.profile_troubleshooting_guide_shared_with_me,
+            R.string.profile_troubleshooting_guide_permissions,
+            R.string.profile_troubleshooting_guide_open_folder,
+            R.string.profile_connection_guide_use_folder,
+            R.string.profile_connection_guide_allow,
+        ),
+        title = R.string.profile_troubleshooting_guide_title,
+    );
+
+    constructor(imagePrefix: String, steps: List<Int>, title: Int? = null) : this(
+        steps.indices.map { index -> "${imagePrefix}_${index + 1}" },
+        steps,
+        title,
+    )
 }
 
 @SuppressLint("DiscouragedApi") // The images are packaged only in the debug build.
 @Composable
-internal fun DriveBackupTutorialDialog(tutorial: DriveTutorial, onDismiss: () -> Unit) {
+internal fun AdminTutorialDialog(
+    tutorial: AdminTutorial,
+    onDismiss: () -> Unit,
+    onTroubleshoot: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val steps = tutorial.steps
     val title = tutorial.title
     val images = remember(context, tutorial) {
-        steps.indices.map { index ->
+        tutorial.imageNames.map { imageName ->
             context.resources.getIdentifier(
-                "${tutorial.imagePrefix}_${index + 1}",
+                imageName,
                 "drawable",
                 context.packageName,
             )
@@ -161,6 +282,15 @@ internal fun DriveBackupTutorialDialog(tutorial: DriveTutorial, onDismiss: () ->
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
+                    }
+                }
+
+                if (lastPage && onTroubleshoot != null) {
+                    TextButton(
+                        onClick = onTroubleshoot,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        Text(stringResource(R.string.profile_troubleshooting_guide_title))
                     }
                 }
 

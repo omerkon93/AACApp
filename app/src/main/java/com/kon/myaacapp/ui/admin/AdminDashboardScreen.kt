@@ -1,8 +1,11 @@
 package com.kon.myaacapp.ui.admin
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -21,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,16 +33,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kon.myaacapp.R
+import com.kon.myaacapp.BuildConfig
 import com.kon.myaacapp.domain.model.CombinedTile
 import com.kon.myaacapp.domain.model.TileType
 import com.kon.myaacapp.service.audio.AudioPreviewManager
 import com.kon.myaacapp.service.audio.AudioRecordingService
 import com.kon.myaacapp.ui.admin.components.TileActionDialog
 import com.kon.myaacapp.ui.admin.components.TilePickerDialog
+import com.kon.myaacapp.ui.admin.components.AdminTutorial
+import com.kon.myaacapp.ui.admin.components.AdminTutorialDialog
 import com.kon.myaacapp.ui.admin.grid.AdminEditableGridScreen
 import com.kon.myaacapp.ui.admin.grid.AdminGridRoute
 import com.kon.myaacapp.ui.admin.grid.AdminGridViewModelFactory
@@ -87,6 +96,18 @@ fun AdminDashboardScreen(
 ) {
     var selectedTab by rememberSaveable {
         mutableStateOf(AdminTab.HOME)
+    }
+    var showGuideMenu by rememberSaveable { mutableStateOf(false) }
+    var dashboardTutorial by rememberSaveable { mutableStateOf<AdminTutorial?>(null) }
+    val guideMenuTitle = if (BuildConfig.DEBUG && LocalLayoutDirection.current == LayoutDirection.Rtl) {
+        when (selectedTab) {
+            AdminTab.HOME -> R.string.home_guides_title.takeIf { state.currentParentId == null }
+            AdminTab.SETTINGS -> R.string.tile_guides_title
+            AdminTab.SYSTEM -> R.string.system_guides_title
+            else -> null
+        }
+    } else {
+        null
     }
 
     /*
@@ -256,6 +277,11 @@ fun AdminDashboardScreen(
                         }
                     },
                     actions = {
+                        if (guideMenuTitle != null) {
+                            TextButton(onClick = { showGuideMenu = true }) {
+                                Text(stringResource(R.string.home_guides_button))
+                            }
+                        }
                         if (
                             selectedTab == AdminTab.HOME &&
                             currentParentId != null
@@ -397,6 +423,68 @@ fun AdminDashboardScreen(
                 }
             }
         }
+
+    val activeDashboardTutorial = dashboardTutorial
+    if (guideMenuTitle != null && activeDashboardTutorial != null) {
+        key(activeDashboardTutorial) {
+            AdminTutorialDialog(
+                tutorial = activeDashboardTutorial,
+                onDismiss = { dashboardTutorial = null },
+            )
+        }
+    } else if (guideMenuTitle != null && showGuideMenu) {
+        AlertDialog(
+            onDismissRequest = { showGuideMenu = false },
+            title = { Text(stringResource(guideMenuTitle)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    if (selectedTab == AdminTab.HOME) {
+                        Text(
+                            text = stringResource(R.string.home_guides_beginner),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        TextButton(onClick = { dashboardTutorial = AdminTutorial.AddHomeTile }) {
+                            Text(stringResource(R.string.home_add_tile_guide_title))
+                        }
+                        TextButton(onClick = { dashboardTutorial = AdminTutorial.EditHomeTile }) {
+                            Text(stringResource(R.string.home_edit_tile_guide_title))
+                        }
+                        TextButton(onClick = { dashboardTutorial = AdminTutorial.ArrangeHomeTiles }) {
+                            Text(stringResource(R.string.home_arrange_guide_title))
+                        }
+                        Text(
+                            text = stringResource(R.string.home_guides_advanced),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+                        )
+                        TextButton(onClick = { dashboardTutorial = AdminTutorial.HomeTileTypes }) {
+                            Text(stringResource(R.string.home_tile_types_guide_title))
+                        }
+                    } else if (selectedTab == AdminTab.SETTINGS) {
+                        TextButton(onClick = { dashboardTutorial = AdminTutorial.FindTiles }) {
+                            Text(stringResource(R.string.tile_find_guide_title))
+                        }
+                    } else {
+                        TextButton(onClick = { dashboardTutorial = AdminTutorial.SystemPreferences }) {
+                            Text(stringResource(R.string.system_preferences_guide_title))
+                        }
+                        TextButton(onClick = { dashboardTutorial = AdminTutorial.SystemProfileFile }) {
+                            Text(stringResource(R.string.system_profile_file_guide_title))
+                        }
+                        TextButton(onClick = { dashboardTutorial = AdminTutorial.ManageProfiles }) {
+                            Text(stringResource(R.string.profile_management_guide_title))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showGuideMenu = false }) {
+                    Text(stringResource(R.string.close))
+                }
+            },
+        )
+    }
 
     if (showTilePicker) {
         TilePickerDialog(
