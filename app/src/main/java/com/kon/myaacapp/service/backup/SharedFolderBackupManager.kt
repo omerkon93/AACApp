@@ -5,10 +5,10 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
-import com.kon.myaacapp.BuildConfig
 import com.kon.myaacapp.R
 import com.kon.myaacapp.core.locale.LocaleHelper
 import com.kon.myaacapp.data.repository.SettingsRepository
+import com.kon.myaacapp.domain.entitlement.FamilyEntitlementProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -79,6 +79,7 @@ class SharedFolderBackupManager(
     private val automaticBackupManager: AutomaticBackupManager,
     private val settingsRepository: SettingsRepository,
     private val scope: CoroutineScope,
+    private val familyEntitlementProvider: FamilyEntitlementProvider,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val uriParser: (String) -> Uri = { Uri.parse(it) },
 ) {
@@ -101,6 +102,8 @@ class SharedFolderBackupManager(
 
     private val _state = MutableStateFlow(SharedFolderBackupState())
     val state: StateFlow<SharedFolderBackupState> = _state.asStateFlow()
+    val canUseSharedFolder: Boolean
+        get() = familyEntitlementProvider.currentEntitlement().hasFamilyEntitlement
 
     init {
         scope.launch(ioDispatcher) {
@@ -208,6 +211,9 @@ class SharedFolderBackupManager(
     }
 
     suspend fun onFolderSelectedSuspend(treeUri: Uri): Result<String> = withContext(ioDispatcher) {
+        if (!canUseSharedFolder) {
+            return@withContext Result.failure(IllegalStateException("Family entitlement required"))
+        }
         _state.update {
             it.copy(isChecking = true, statusMessage = resolveLocalizedString(R.string.shared_folder_setup_checking), errorMessage = null)
         }
@@ -268,6 +274,7 @@ class SharedFolderBackupManager(
     }
 
     fun clearSelectedFolder() {
+        if (!canUseSharedFolder) return
         _state.update {
             it.copy(
                 folderUri = null,
@@ -289,7 +296,7 @@ class SharedFolderBackupManager(
     }
 
     fun onAppForegrounded() {
-        if (!BuildConfig.DEBUG) return
+        if (!canUseSharedFolder) return
         scope.launch(ioDispatcher) {
             if (settingsRepository.sharedFolderPendingCopyPathFlow.first() != null) {
                 SharedFolderBackupCopyWorker.enqueue(context)
@@ -299,8 +306,11 @@ class SharedFolderBackupManager(
     }
 
     suspend fun backUpToSharedFolder(): Result<AutomaticBackupRunResult> = withContext(ioDispatcher) {
+        if (!canUseSharedFolder) {
+            return@withContext Result.failure(IllegalStateException("Family entitlement required"))
+        }
         val uri = settingsRepository.sharedFolderUriFlow.first()
-        if (!BuildConfig.DEBUG || uri.isNullOrBlank()) {
+        if (uri.isNullOrBlank()) {
             return@withContext Result.failure(IllegalStateException())
         }
         val treeUri = uriParser(uri)
@@ -326,6 +336,7 @@ class SharedFolderBackupManager(
     suspend fun copyPendingSnapshotInternal(): Result<SharedFolderCompletionMarker?> = withContext(ioDispatcher) {
         copyMutex.lock()
         try {
+            if (!canUseSharedFolder) return@withContext Result.success(null)
             val uriStr = _state.value.folderUri
                 ?: settingsRepository.sharedFolderUriFlow.first()
             if (uriStr.isNullOrBlank()) {
@@ -478,6 +489,7 @@ class SharedFolderBackupManager(
     suspend fun checkForIncomingBackups(): AutomaticBackupSnapshot? = withContext(ioDispatcher) {
         receiveMutex.lock()
         try {
+            if (!canUseSharedFolder) return@withContext null
             val uriStr = _state.value.folderUri
                 ?: settingsRepository.sharedFolderUriFlow.first()
             if (uriStr.isNullOrBlank()) {
@@ -643,6 +655,7 @@ class SharedFolderBackupManager(
     }
 
     suspend fun restoreDownloadedSnapshot(): Boolean = withContext(ioDispatcher) {
+        if (!canUseSharedFolder) return@withContext false
         val snapshot = _state.value.downloadedSnapshot
         if (snapshot == null || !snapshot.file.exists()) {
             Log.w(TAG, "No downloaded shared folder snapshot available to restore")
@@ -690,6 +703,7 @@ class SharedFolderBackupManager(
         testPayload: String = "$CAPABILITY_PROBE_PREFIX${System.currentTimeMillis()}",
     ): Result<SharedFolderCapabilityCheckReport> = withContext(ioDispatcher) {
         runCatching {
+            check(canUseSharedFolder) { "Family entitlement required" }
             val authority = treeUri.authority ?: "unknown"
             val hasPerm = storageClient.hasPersistedPermission(treeUri)
             val displayName = storageClient.getFolderDisplayName(treeUri).getOrThrow()

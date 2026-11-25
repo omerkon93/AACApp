@@ -72,7 +72,7 @@ fun AdminSystemSettings(
     var showDriveShare by rememberSaveable { mutableStateOf(false) }
     var driveShareEmail by rememberSaveable { mutableStateOf("") }
     val activeTutorial = driveTutorial
-    if (com.kon.myaacapp.BuildConfig.DEBUG && activeTutorial != null) {
+    if (state.canUseSharedFolder && activeTutorial != null) {
         key(activeTutorial) {
             AdminTutorialDialog(
                 tutorial = activeTutorial,
@@ -84,7 +84,7 @@ fun AdminSystemSettings(
                 },
             )
         }
-    } else if (showBackupStorageSetup) {
+    } else if (state.canUseSharedFolder && showBackupStorageSetup) {
         AlertDialog(
             onDismissRequest = { showBackupStorageSetup = false },
             title = { Text(stringResource(R.string.shared_folder_setup_title)) },
@@ -93,7 +93,7 @@ fun AdminSystemSettings(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (state.languageCode == "he" && com.kon.myaacapp.BuildConfig.DEBUG) {
+                    if (state.languageCode == "he") {
                         TextButton(
                             onClick = { driveTutorial = AdminTutorial.FolderSetup },
                             modifier = Modifier.fillMaxWidth(),
@@ -108,19 +108,17 @@ fun AdminSystemSettings(
                         }
                     }
                     if (state.isSharedFolderConfigured) {
-                        if (com.kon.myaacapp.BuildConfig.DEBUG) {
-                            TextButton(
-                                onClick = {
-                                    driveTutorial = if (state.languageCode == "he") {
-                                        AdminTutorial.HebrewSharing
-                                    } else {
-                                        AdminTutorial.Sharing
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(stringResource(R.string.shared_folder_watch_tutorial))
-                            }
+                        TextButton(
+                            onClick = {
+                                driveTutorial = if (state.languageCode == "he") {
+                                    AdminTutorial.HebrewSharing
+                                } else {
+                                    AdminTutorial.Sharing
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.shared_folder_watch_tutorial))
                         }
                         OutlinedButton(
                             onClick = {
@@ -165,7 +163,7 @@ fun AdminSystemSettings(
         )
     }
 
-    if (showDriveShare) {
+    if (state.canUseSharedFolder && showDriveShare) {
         AlertDialog(
             onDismissRequest = {
                 driveShareEmail = ""
@@ -947,13 +945,19 @@ fun AdminSystemSettings(
                             }
                         }
                     }
+                }
+            }
+        }
 
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-
+        if (state.canUseSharedFolder) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
                         text = stringResource(R.string.shared_folder_section_title),
                         style = MaterialTheme.typography.titleMedium,
@@ -1018,7 +1022,7 @@ fun AdminSystemSettings(
                             Text(stringResource(R.string.shared_folder_share_title))
                         }
 
-                        if (state.languageCode == "he" && com.kon.myaacapp.BuildConfig.DEBUG) {
+                        if (state.languageCode == "he") {
                             TextButton(
                                 onClick = { driveTutorial = AdminTutorial.SaveAndLoad },
                                 enabled = !state.isBusy,

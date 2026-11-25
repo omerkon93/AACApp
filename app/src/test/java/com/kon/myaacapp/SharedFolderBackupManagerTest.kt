@@ -9,8 +9,10 @@ import com.kon.myaacapp.data.repository.AACRepository
 import com.kon.myaacapp.data.repository.ProfileRepository
 import com.kon.myaacapp.data.repository.SettingsRepository
 import com.kon.myaacapp.domain.entitlement.FamilyEntitlementState
+import com.kon.myaacapp.domain.entitlement.ConfigurableFamilyEntitlementProvider
 import com.kon.myaacapp.domain.entitlement.ProfilePlanTier
 import com.kon.myaacapp.service.backup.AutomaticBackupManager
+import com.kon.myaacapp.service.backup.AutomaticBackupRunResult
 import com.kon.myaacapp.service.backup.AutomaticBackupSnapshot
 import com.kon.myaacapp.service.backup.BackupFingerprintCalculator
 import com.kon.myaacapp.service.backup.BackupService
@@ -19,6 +21,7 @@ import com.kon.myaacapp.service.backup.SharedFolderBackupManager
 import com.kon.myaacapp.service.backup.SharedFolderCompletionMarker
 import com.kon.myaacapp.service.backup.SharedFolderEntry
 import com.kon.myaacapp.service.backup.SharedFolderStorageClient
+import com.kon.myaacapp.ui.admin.system.SystemSettingsState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,6 +59,72 @@ class SharedFolderBackupManagerTest {
     val tempFolder = TemporaryFolder()
 
     private val testDispatcher = StandardTestDispatcher()
+
+    @Test
+    fun sharedFolder_unlocksWithFamilyAndPausesCopiesWhenFamilyExpires() =
+        runTest(testDispatcher) {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            try {
+                val entitlement = ConfigurableFamilyEntitlementProvider()
+                val harness = createTestHarness(scope, entitlement)
+                val manager = harness.sharedFolderManager
+                val folder = mockTreeUri("content://com.google.android.apps.docs.storage/tree/MyAACSharedBackup")
+                val debugState = SystemSettingsState(isDebugBuild = true)
+
+                assertFalse(debugState.canUseSharedFolder)
+                assertFalse(debugState.copy(isDebugBuild = false).canUseSharedFolder)
+                assertFalse(manager.canUseSharedFolder)
+                assertTrue(manager.onFolderSelectedSuspend(folder).isFailure)
+                assertTrue(manager.runCapabilityCheck(folder).isFailure)
+                assertTrue(manager.backUpToSharedFolder().isFailure)
+                assertTrue(harness.fakeStorageClient.writeOrder.isEmpty())
+
+                entitlement.setFamilyEntitlementActive(true)
+                val connectedState = debugState.copy(
+                    hasFamilyEntitlement = true,
+                    isSharedFolderConfigured = true,
+                    sharedFolderUri = folder.toString(),
+                )
+                assertTrue(connectedState.canUseSharedFolder)
+                assertTrue(connectedState.copy(isDebugBuild = false).canUseSharedFolder)
+                assertTrue(manager.canUseSharedFolder)
+                assertTrue(manager.onFolderSelectedSuspend(folder).isSuccess)
+                val snapshot = harness.createDummySnapshotZip("auto_backup_1000.zip", "sample audio")
+                harness.settingsRepository.updateSharedFolderPendingCopyPath(snapshot.absolutePath)
+
+                entitlement.setFamilyEntitlementActive(false)
+                assertFalse(connectedState.copy(hasFamilyEntitlement = false).canUseSharedFolder)
+                assertFalse(manager.canUseSharedFolder)
+                manager.clearSelectedFolder()
+                assertEquals(folder.toString(), harness.settingsRepository.sharedFolderUriFlow.first())
+                assertTrue(manager.backUpToSharedFolder().isFailure)
+                assertNull(manager.copyPendingSnapshotInternal().getOrThrow())
+                assertNull(manager.checkForIncomingBackups())
+                assertFalse(manager.restoreDownloadedSnapshot())
+                assertEquals(snapshot.absolutePath, harness.settingsRepository.sharedFolderPendingCopyPathFlow.first())
+                assertEquals(0, harness.fakeStorageClient.zipWriteCount)
+
+                entitlement.setFamilyEntitlementActive(true)
+                assertNotNull(manager.copyPendingSnapshotInternal().getOrThrow())
+                assertEquals(1, harness.fakeStorageClient.zipWriteCount)
+
+                harness.mockAutomaticBackupManager.backupResult = AutomaticBackupRunResult(
+                    snapshot = AutomaticBackupSnapshot(
+                        file = snapshot,
+                        fileName = snapshot.name,
+                        timestampEpochMs = 1000,
+                        formattedTimestamp = "01:00",
+                        sizeBytes = snapshot.length(),
+                    ),
+                    createdNewSnapshot = false,
+                    fingerprintSha256 = BackupFingerprintCalculator.computeZipFingerprint(snapshot),
+                    message = "Backup ready",
+                )
+                assertTrue(manager.backUpToSharedFolder().isSuccess)
+            } finally {
+                scope.cancel()
+            }
+        }
 
     @Test
     fun capabilityCheck_persistsPermissionWritesAndReadsProbeFile() =
@@ -274,7 +343,13 @@ class SharedFolderBackupManagerTest {
         return uri
     }
 
-    private fun createTestHarness(scope: CoroutineScope): TestHarness {
+    private fun createTestHarness(
+        scope: CoroutineScope,
+        familyEntitlementProvider: ConfigurableFamilyEntitlementProvider =
+            ConfigurableFamilyEntitlementProvider(
+                initialState = FamilyEntitlementState(tier = ProfilePlanTier.FAMILY),
+            ),
+    ): TestHarness {
         val rootDir = tempFolder.newFolder("shared_folder_test_${System.nanoTime()}")
         val filesDir = File(rootDir, "files").apply { mkdirs() }
 
@@ -309,6 +384,7 @@ class SharedFolderBackupManagerTest {
             scope = scope,
             ioDispatcher = Dispatchers.Unconfined,
             uriParser = { mockTreeUri(it) },
+            familyEntitlementProvider = familyEntitlementProvider,
         )
 
         return TestHarness(
@@ -371,6 +447,10 @@ class SharedFolderBackupManagerTest {
     ) {
         var restoreWasCalled: Boolean = false
         var shouldFailRestore: Boolean = false
+        var backupResult: AutomaticBackupRunResult? = null
+
+        override suspend fun runBackup(simulateFailure: Boolean): Result<AutomaticBackupRunResult> =
+            backupResult?.let { Result.success(it) } ?: super.runBackup(simulateFailure)
 
         override suspend fun restoreSnapshot(snapshot: AutomaticBackupSnapshot): Boolean {
             restoreWasCalled = true

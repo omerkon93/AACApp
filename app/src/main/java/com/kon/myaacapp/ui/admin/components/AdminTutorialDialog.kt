@@ -207,7 +207,7 @@ internal enum class AdminTutorial(
     )
 }
 
-@SuppressLint("DiscouragedApi") // The images are packaged only in the debug build.
+@SuppressLint("DiscouragedApi") // Slideshow assets are looked up by their numbered resource names.
 @Composable
 internal fun AdminTutorialDialog(
     tutorial: AdminTutorial,

@@ -39,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kon.myaacapp.R
-import com.kon.myaacapp.BuildConfig
 import com.kon.myaacapp.domain.model.CombinedTile
 import com.kon.myaacapp.domain.model.TileType
 import com.kon.myaacapp.service.audio.AudioPreviewManager
@@ -99,7 +98,7 @@ fun AdminDashboardScreen(
     }
     var showGuideMenu by rememberSaveable { mutableStateOf(false) }
     var dashboardTutorial by rememberSaveable { mutableStateOf<AdminTutorial?>(null) }
-    val guideMenuTitle = if (BuildConfig.DEBUG && LocalLayoutDirection.current == LayoutDirection.Rtl) {
+    val guideMenuTitle = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
         when (selectedTab) {
             AdminTab.HOME -> R.string.home_guides_title.takeIf { state.currentParentId == null }
             AdminTab.SETTINGS -> R.string.tile_guides_title

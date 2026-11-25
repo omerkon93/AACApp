@@ -65,6 +65,9 @@ data class SystemSettingsState(
     val statusMessage: String? = null,
     val errorMessage: String? = null,
 ) {
+    val canUseSharedFolder: Boolean
+        get() = hasFamilyEntitlement
+
     val isLanguageOperationRunning: Boolean
         get() =
             languageDownloadStatus is

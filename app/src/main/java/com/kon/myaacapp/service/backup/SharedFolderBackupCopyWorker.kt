@@ -9,7 +9,6 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.kon.myaacapp.BuildConfig
 import com.kon.myaacapp.app.MyApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,8 +27,6 @@ class SharedFolderBackupCopyWorker(
         internal var overrideSharedFolderBackupManagerForTesting: SharedFolderBackupManager? = null
 
         fun enqueue(context: Context) {
-            if (!BuildConfig.DEBUG) return
-
             runCatching {
                 val request = OneTimeWorkRequestBuilder<SharedFolderBackupCopyWorker>()
                     .setBackoffCriteria(
@@ -51,10 +48,6 @@ class SharedFolderBackupCopyWorker(
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        if (!BuildConfig.DEBUG) {
-            return@withContext Result.success()
-        }
-
         try {
             val manager = overrideSharedFolderBackupManagerForTesting ?: run {
                 val app = applicationContext as? MyApplication ?: return@withContext Result.failure()

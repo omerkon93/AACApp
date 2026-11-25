@@ -29,13 +29,13 @@ val appVersionCode =
     (project.findProperty("myaac.versionCode") as? String)
         ?.trim()
         ?.toIntOrNull()
-        ?: 1
+        ?: 2
 
 val appVersionName =
     (project.findProperty("myaac.versionName") as? String)
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
-        ?: "1.0"
+        ?: "1.0.1"
 
 val requireUploadSigning =
     (project.findProperty("myaac.requireUploadSigning") as? String)
@@ -177,6 +177,11 @@ android {
         language {
             enableSplit = false
         }
+    }
+
+    androidResources {
+        // The unpacked starter-board working directory is only used to generate initial_data.zip.
+        ignoreAssetsPatterns.add("<dir>initial_data")
     }
 
     compileSdkMinor = 0

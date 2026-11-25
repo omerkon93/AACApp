@@ -152,9 +152,13 @@ class SystemSettingsViewModel(
         ) { settings, status, backupAndCloud ->
             val autoBackup = backupAndCloud.autoBackup
             val driveState = backupAndCloud.driveState
-            val sharedFolderState = backupAndCloud.sharedFolderState
             val debugFamilyOverride = backupAndCloud.debugFamilyOverride
             val entitlement = backupAndCloud.entitlement
+            val sharedFolderState = if (entitlement.hasFamilyEntitlement) {
+                backupAndCloud.sharedFolderState
+            } else {
+                SharedFolderBackupState()
+            }
 
             SystemSettingsState(
                 speakOnTilePress =
@@ -436,6 +440,7 @@ class SystemSettingsViewModel(
             }
 
             SystemSettingsAction.SimulateFailedAutoBackup -> {
+                if (!com.kon.myaacapp.BuildConfig.DEBUG) return
                 viewModelScope.launch {
                     val result = automaticBackupManager?.runBackup(simulateFailure = true)
                     result?.onFailure { error ->
@@ -502,6 +507,7 @@ class SystemSettingsViewModel(
             }
 
             is SystemSettingsAction.ToggleDebugFamilyOverride -> {
+                if (!com.kon.myaacapp.BuildConfig.DEBUG) return
                 viewModelScope.launch {
                     settingsRepository.updateDebugFamilyOverride(action.enabled)
                 }
@@ -564,10 +570,12 @@ class SystemSettingsViewModel(
             }
 
             SystemSettingsAction.ChooseSharedFolderClicked -> {
+                if (sharedFolderBackupManager?.canUseSharedFolder != true) return
                 emitEffect(SystemSettingsEffect.LaunchSharedFolderPicker)
             }
 
             is SystemSettingsAction.ShareFolderInDrive -> {
+                if (sharedFolderBackupManager?.canUseSharedFolder != true) return
                 val recipient = action.recipient.trim()
                 val folder = sharedFolderBackupManager?.state?.value
                 val folderUri = folder?.folderUri

@@ -138,6 +138,7 @@ class SharedFolderBackupInstrumentedTest {
             automaticBackupManager = m55.autoBackupManager,
             settingsRepository = m55.settingsRepository,
             scope = m55.scope,
+            familyEntitlementProvider = m55.entitlementProvider,
             ioDispatcher = Dispatchers.IO,
         )
         val s24RestartedManager = SharedFolderBackupManager(
@@ -146,6 +147,7 @@ class SharedFolderBackupInstrumentedTest {
             automaticBackupManager = s24.autoBackupManager,
             settingsRepository = s24.settingsRepository,
             scope = s24.scope,
+            familyEntitlementProvider = s24.entitlementProvider,
             ioDispatcher = Dispatchers.IO,
         )
 
@@ -507,6 +509,7 @@ class SharedFolderBackupInstrumentedTest {
             automaticBackupManager = autoBackupManager,
             settingsRepository = settingsRepository,
             scope = scope,
+            familyEntitlementProvider = entitlementProvider,
             ioDispatcher = Dispatchers.IO,
         )
 

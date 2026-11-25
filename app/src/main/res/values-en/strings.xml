@@ -370,7 +370,7 @@
     <string name="drive_backup_no_account_selected">No Google account selected.</string>
 
     <!-- Shared Folder Backup Sync (Debug) -->
-    <string name="shared_folder_section_title">Profiles on Drive (Debug)</string>
+    <string name="shared_folder_section_title">Profiles on Drive</string>
     <string name="shared_folder_setup_title">Set up a profile folder</string>
     <string name="shared_folder_watch_tutorial">View sharing tutorial</string>
     <string name="shared_folder_tutorial_next">Next</string>

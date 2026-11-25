@@ -418,7 +418,7 @@
     <string name="drive_backup_no_account_selected">לא נבחר חשבון Google.</string>
 
     <!-- Shared Folder Backup Sync (Debug) -->
-    <string name="shared_folder_section_title">פרופילים ב־Drive (דיבאג)</string>
+    <string name="shared_folder_section_title">פרופילים ב־Drive</string>
     <string name="shared_folder_setup_title">הגדרת תיקיית פרופילים</string>
     <string name="shared_folder_watch_tutorial">מדריך לשיתוף תיקיית פרופילים</string>
     <string name="shared_folder_tutorial_next">הבא</string>

@@ -141,6 +141,7 @@ class AppContainer(
             automaticBackupManager = automaticBackupManager,
             settingsRepository = settingsRepository,
             scope = applicationScope,
+            familyEntitlementProvider = familyEntitlementProvider,
         )
 
     val startupCoordinator:
