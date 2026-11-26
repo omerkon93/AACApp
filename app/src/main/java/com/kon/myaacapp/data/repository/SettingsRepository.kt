@@ -85,6 +85,13 @@ class SettingsRepository(
     private val context: Context,
     private val customDataStore: DataStore<Preferences>? = null,
 ) {
+    @Volatile
+    private var onBoardContentChanged: (suspend () -> Unit)? = null
+
+    fun setBoardContentChangedListener(listener: (suspend () -> Unit)?) {
+        onBoardContentChanged = listener
+    }
+
     private val store: DataStore<Preferences>
         get() = customDataStore ?: context.dataStore
     private companion object {
@@ -117,6 +124,7 @@ class SettingsRepository(
         val SELECTED_CUSTOM_PROFILE_ID = stringPreferencesKey("selected_custom_profile_id")
         val FREE_CUSTOM_PROFILE_LOCKED = booleanPreferencesKey("free_custom_profile_locked")
         val AUTOMATIC_BACKUPS_ENABLED = booleanPreferencesKey("automatic_backups_enabled")
+        val AUTOMATIC_BACKUP_PENDING = booleanPreferencesKey("automatic_backup_pending")
         val AUTOMATIC_BACKUP_LAST_CHECKED_EPOCH_MS = longPreferencesKey("automatic_backup_last_checked_epoch_ms")
         val DEBUG_FAMILY_OVERRIDE = booleanPreferencesKey("debug_family_override")
         val DRIVE_BACKUP_ROLE = stringPreferencesKey("drive_backup_role")
@@ -143,6 +151,15 @@ class SettingsRepository(
         val SHARED_FOLDER_LAST_STATUS_MESSAGE = stringPreferencesKey("shared_folder_last_status_message")
         val SHARED_FOLDER_LAST_ERROR_MESSAGE = stringPreferencesKey("shared_folder_last_error_message")
         val SHARED_FOLDER_ACCESS_REVOKED = booleanPreferencesKey("shared_folder_access_revoked")
+
+        val CHILD_SHARED_FOLDER_URI = stringPreferencesKey("child_shared_folder_uri")
+        val CHILD_SHARED_FOLDER_DISPLAY_NAME = stringPreferencesKey("child_shared_folder_display_name")
+        val CHILD_SHARED_FOLDER_ACCESS_REVOKED = booleanPreferencesKey("child_shared_folder_access_revoked")
+        val CHILD_ASSIGNED_PROFILE_ID = stringPreferencesKey("child_assigned_profile_id")
+        val CHILD_ASSIGNED_PROFILE_NAME = stringPreferencesKey("child_assigned_profile_name")
+        val CHILD_APPLIED_PUBLICATIONS_JSON = stringPreferencesKey("child_applied_publications_json")
+        val LOCAL_PUBLISHED_REVISIONS_JSON = stringPreferencesKey("local_published_revisions_json")
+        val LOCAL_PUBLISHED_BOARDS_JSON = stringPreferencesKey("local_published_boards_json")
 
         // 👉 NEW LAYOUT SETTINGS KEYS
         val GRID_TILE_SCALE = floatPreferencesKey("grid_tile_scale")
@@ -280,6 +297,12 @@ class SettingsRepository(
     val automaticBackupsEnabledFlow: Flow<Boolean> = basePreferencesFlow
         .map { preferences ->
             preferences[PreferencesKeys.AUTOMATIC_BACKUPS_ENABLED] ?: false
+        }
+        .distinctUntilChanged()
+
+    val automaticBackupPendingFlow: Flow<Boolean> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.AUTOMATIC_BACKUP_PENDING] ?: false
         }
         .distinctUntilChanged()
 
@@ -431,6 +454,54 @@ class SettingsRepository(
     val sharedFolderAccessRevokedFlow: Flow<Boolean> = basePreferencesFlow
         .map { preferences ->
             preferences[PreferencesKeys.SHARED_FOLDER_ACCESS_REVOKED] ?: false
+        }
+        .distinctUntilChanged()
+
+    val childSharedFolderUriFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.CHILD_SHARED_FOLDER_URI]
+        }
+        .distinctUntilChanged()
+
+    val childSharedFolderDisplayNameFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.CHILD_SHARED_FOLDER_DISPLAY_NAME]
+        }
+        .distinctUntilChanged()
+
+    val childSharedFolderAccessRevokedFlow: Flow<Boolean> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.CHILD_SHARED_FOLDER_ACCESS_REVOKED] ?: false
+        }
+        .distinctUntilChanged()
+
+    val childAssignedProfileIdFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.CHILD_ASSIGNED_PROFILE_ID]
+        }
+        .distinctUntilChanged()
+
+    val childAssignedProfileNameFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.CHILD_ASSIGNED_PROFILE_NAME]
+        }
+        .distinctUntilChanged()
+
+    val childAppliedPublicationsJsonFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.CHILD_APPLIED_PUBLICATIONS_JSON]
+        }
+        .distinctUntilChanged()
+
+    val localPublishedRevisionsJsonFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.LOCAL_PUBLISHED_REVISIONS_JSON]
+        }
+        .distinctUntilChanged()
+
+    val localPublishedBoardsJsonFlow: Flow<String?> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.LOCAL_PUBLISHED_BOARDS_JSON]
         }
         .distinctUntilChanged()
 
@@ -599,6 +670,12 @@ class SettingsRepository(
     suspend fun updateAutomaticBackupsEnabled(enabled: Boolean) {
         store.edit { preferences ->
             preferences[PreferencesKeys.AUTOMATIC_BACKUPS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun updateAutomaticBackupPending(pending: Boolean) {
+        store.edit { preferences ->
+            preferences[PreferencesKeys.AUTOMATIC_BACKUP_PENDING] = pending
         }
     }
 
@@ -785,22 +862,101 @@ class SettingsRepository(
         }
     }
 
+    suspend fun updateChildSharedFolderConfig(
+        uri: String?,
+        displayName: String?,
+        accessRevoked: Boolean = false,
+    ) {
+        store.edit { preferences ->
+            if (uri.isNullOrBlank()) {
+                preferences.remove(PreferencesKeys.CHILD_SHARED_FOLDER_URI)
+                preferences.remove(PreferencesKeys.CHILD_SHARED_FOLDER_DISPLAY_NAME)
+            } else {
+                preferences[PreferencesKeys.CHILD_SHARED_FOLDER_URI] = uri
+                if (!displayName.isNullOrBlank()) {
+                    preferences[PreferencesKeys.CHILD_SHARED_FOLDER_DISPLAY_NAME] = displayName
+                } else {
+                    preferences.remove(PreferencesKeys.CHILD_SHARED_FOLDER_DISPLAY_NAME)
+                }
+            }
+            preferences[PreferencesKeys.CHILD_SHARED_FOLDER_ACCESS_REVOKED] = accessRevoked
+        }
+    }
+
+    suspend fun updateChildSharedFolderAccessRevoked(revoked: Boolean) {
+        store.edit { preferences ->
+            preferences[PreferencesKeys.CHILD_SHARED_FOLDER_ACCESS_REVOKED] = revoked
+        }
+    }
+
+    suspend fun updateChildAssignedProfile(
+        profileId: String?,
+        profileName: String?,
+    ) {
+        store.edit { preferences ->
+            if (profileId.isNullOrBlank()) {
+                preferences.remove(PreferencesKeys.CHILD_ASSIGNED_PROFILE_ID)
+                preferences.remove(PreferencesKeys.CHILD_ASSIGNED_PROFILE_NAME)
+            } else {
+                preferences[PreferencesKeys.CHILD_ASSIGNED_PROFILE_ID] = profileId
+                if (!profileName.isNullOrBlank()) {
+                    preferences[PreferencesKeys.CHILD_ASSIGNED_PROFILE_NAME] = profileName
+                } else {
+                    preferences.remove(PreferencesKeys.CHILD_ASSIGNED_PROFILE_NAME)
+                }
+            }
+        }
+    }
+
+    suspend fun updateChildAppliedPublicationsJson(jsonPayload: String?) {
+        store.edit { preferences ->
+            if (jsonPayload.isNullOrBlank()) {
+                preferences.remove(PreferencesKeys.CHILD_APPLIED_PUBLICATIONS_JSON)
+            } else {
+                preferences[PreferencesKeys.CHILD_APPLIED_PUBLICATIONS_JSON] = jsonPayload
+            }
+        }
+    }
+
+    suspend fun updateLocalPublishedRevisionsJson(jsonPayload: String?) {
+        store.edit { preferences ->
+            if (jsonPayload.isNullOrBlank()) {
+                preferences.remove(PreferencesKeys.LOCAL_PUBLISHED_REVISIONS_JSON)
+            } else {
+                preferences[PreferencesKeys.LOCAL_PUBLISHED_REVISIONS_JSON] = jsonPayload
+            }
+        }
+    }
+
+    suspend fun updateLocalPublishedBoardsJson(jsonPayload: String?) {
+        store.edit { preferences ->
+            if (jsonPayload.isNullOrBlank()) {
+                preferences.remove(PreferencesKeys.LOCAL_PUBLISHED_BOARDS_JSON)
+            } else {
+                preferences[PreferencesKeys.LOCAL_PUBLISHED_BOARDS_JSON] = jsonPayload
+            }
+        }
+    }
+
     suspend fun updateSpeakOnTilePress(speak: Boolean) {
         store.edit { preferences ->
             preferences[PreferencesKeys.SPEAK_ON_TILE_PRESS] = speak
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateTilesUseTts(value: Boolean) {
         store.edit { preferences ->
             preferences[PreferencesKeys.TILES_USE_TTS] = value
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateUserGender(gender: Gender) {
         store.edit { preferences ->
             preferences[PreferencesKeys.USER_GENDER] = gender.name
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateLanguageCode(languageCode: String) {
@@ -847,61 +1003,73 @@ class SettingsRepository(
         store.edit { preferences ->
             preferences[PreferencesKeys.GRID_TILE_SCALE] = scale
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateGridTileContainerScale(scale: Float) {
         store.edit { preferences ->
             preferences[PreferencesKeys.GRID_TILE_CONTAINER_SCALE] = scale
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateBarTileImageScale(scale: Float) {
         store.edit { preferences ->
             preferences[PreferencesKeys.BAR_TILE_IMAGE_SCALE] = scale
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateBarTileTitleScale(scale: Float) {
         store.edit { preferences ->
             preferences[PreferencesKeys.BAR_TILE_TITLE_SCALE] = scale
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateActionButtonScale(scale: Float) {
         store.edit { preferences ->
             preferences[PreferencesKeys.ACTION_BUTTON_SCALE] = scale
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateShowSentenceBar(show: Boolean) {
         store.edit { preferences ->
             preferences[PreferencesKeys.SHOW_SENTENCE_BAR] = show
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateShowBackButton(show: Boolean) {
         store.edit { it[PreferencesKeys.SHOW_BACK_BUTTON] = show }
+        onBoardContentChanged?.invoke()
     }
     suspend fun updateShowBackspaceButton(show: Boolean) {
         store.edit { it[PreferencesKeys.SHOW_BACKSPACE_BUTTON] = show }
+        onBoardContentChanged?.invoke()
     }
     suspend fun updateShowSpeakButton(show: Boolean) {
         store.edit { it[PreferencesKeys.SHOW_SPEAK_BUTTON] = show }
+        onBoardContentChanged?.invoke()
     }
     suspend fun updateHomeInActionBar(inActionBar: Boolean) {
         store.edit { it[PreferencesKeys.HOME_IN_ACTION_BAR] = inActionBar }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateGridColumns(columns: Int) {
         store.edit { preferences ->
             preferences[PreferencesKeys.GRID_COLUMNS] = columns
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun updateGridRows(rows: Int) {
         store.edit { preferences ->
             preferences[PreferencesKeys.GRID_ROWS] = rows
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun saveCurrentLayoutAsDefault() {
@@ -954,6 +1122,7 @@ class SettingsRepository(
                 preferences[PreferencesKeys.HOME_IN_ACTION_BAR]
                     ?: FACTORY_HOME_IN_ACTION_BAR
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun restoreDefaultLayoutSettings() {
@@ -1007,6 +1176,7 @@ class SettingsRepository(
                 preferences[PreferencesKeys.DEFAULT_HOME_IN_ACTION_BAR]
                     ?: FACTORY_HOME_IN_ACTION_BAR
         }
+        onBoardContentChanged?.invoke()
     }
 
     suspend fun readExportedBoardSettings(

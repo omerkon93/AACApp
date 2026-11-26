@@ -5,8 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+
+private const val BOARD_UPDATE_CHECK_INTERVAL_MS = 60_000L
 
 @Composable
 fun CommunicationRoute(
@@ -19,6 +25,7 @@ fun CommunicationRoute(
     ) -> Unit,
 ) {
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     val communicationViewModel:
             CommunicationViewModel =
@@ -29,6 +36,15 @@ fun CommunicationRoute(
 
     val state by communicationViewModel.state
         .collectAsStateWithLifecycle()
+
+    LaunchedEffect(communicationViewModel, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                communicationViewModel.checkForBoardUpdate()
+                delay(BOARD_UPDATE_CHECK_INTERVAL_MS)
+            }
+        }
+    }
 
     LaunchedEffect(
         communicationViewModel,

@@ -44,4 +44,18 @@ sealed interface SystemSettingsEffect {
         val folderName: String?,
         val recipient: String,
     ) : SystemSettingsEffect
+
+    data object OpenTherapistProfileImportPicker : SystemSettingsEffect
+
+    data class OpenSingleProfileExportPicker(
+        val suggestedFileName: String,
+    ) : SystemSettingsEffect
+
+    data class LaunchChildReadOnlyFolderPicker(
+        val intent: android.content.Intent,
+    ) : SystemSettingsEffect
+
+    data class LaunchCaregiverAccountSignIn(
+        val intent: android.content.Intent,
+    ) : SystemSettingsEffect
 }

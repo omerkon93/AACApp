@@ -64,12 +64,16 @@ class MyApplication : Application() {
         )
 
         applicationScope.launch {
-            runCatching {
-                appContainer
-                    .startupCoordinator
-                    .initialize()
-            }.onFailure { error ->
-                error.printStackTrace()
+            try {
+                runCatching {
+                    appContainer
+                        .startupCoordinator
+                        .initialize()
+                }.onFailure { error ->
+                    error.printStackTrace()
+                }
+            } finally {
+                appContainer.automaticBackupManager.markStartupReady()
             }
         }
 

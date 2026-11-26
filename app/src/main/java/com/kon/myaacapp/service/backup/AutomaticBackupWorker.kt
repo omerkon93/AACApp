@@ -5,11 +5,8 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.kon.myaacapp.BuildConfig
 import com.kon.myaacapp.app.MyApplication
-import com.kon.myaacapp.data.repository.SettingsRepository
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 class AutomaticBackupWorker(
@@ -19,32 +16,19 @@ class AutomaticBackupWorker(
 
     companion object {
         @VisibleForTesting
-        internal var overrideDependenciesForTesting: Pair<AutomaticBackupManager, SettingsRepository>? = null
+        internal var overrideBackupManagerForTesting: AutomaticBackupManager? = null
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        if (!BuildConfig.DEBUG) {
-            return@withContext Result.success()
-        }
-
         try {
-            val overridden = overrideDependenciesForTesting
-            val backupManager: AutomaticBackupManager
-            val settingsRepository: SettingsRepository
-
-            if (overridden != null) {
-                backupManager = overridden.first
-                settingsRepository = overridden.second
-            } else {
+            val backupManager = overrideBackupManagerForTesting ?: run {
                 val app = applicationContext as? MyApplication
                     ?: return@withContext Result.failure()
-                backupManager = app.appContainer.automaticBackupManager
-                settingsRepository = app.appContainer.settingsRepository
+                app.appContainer.automaticBackupManager
             }
 
-            val isEnabled = settingsRepository.automaticBackupsEnabledFlow.first()
-            if (!isEnabled) {
-                Log.d("AutoBackupWorker", "Automatic backups are disabled; skipping scheduled backup.")
+            if (!backupManager.shouldRunScheduledBackup()) {
+                Log.d("AutoBackupWorker", "Automatic backups are unavailable; skipping scheduled backup.")
                 return@withContext Result.success()
             }
 

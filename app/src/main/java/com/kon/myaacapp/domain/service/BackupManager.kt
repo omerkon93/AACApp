@@ -11,6 +11,7 @@ import com.kon.myaacapp.R
 import com.kon.myaacapp.core.locale.LocaleHelper
 import com.kon.myaacapp.data.repository.AACRepository
 import com.kon.myaacapp.data.repository.ProfileRepository
+import com.kon.myaacapp.domain.role.RoleSessionManager
 import com.kon.myaacapp.service.backup.BackupService
 import com.kon.myaacapp.service.backup.MissingMediaReference
 import com.kon.myaacapp.service.backup.RestoreApplyStep
@@ -38,6 +39,8 @@ class BackupManager(
     private val repository: AACRepository,
     private val profileRepository: ProfileRepository,
     private val scope: CoroutineScope,
+    private val roleSessionManager: RoleSessionManager? = null,
+    private val onContentImported: (suspend () -> Unit)? = null,
 ) {
     companion object {
         private const val TAG = "BackupManager"
@@ -57,6 +60,14 @@ class BackupManager(
 
     fun resetToDefault() {
         clearResult()
+        if (roleSessionManager?.isChild == true) {
+            Log.w(TAG, "Blocked resetToDefault in CHILD role")
+            _result.value = BackupOperationResult(
+                isSuccess = false,
+                message = application.getString(R.string.reset_failed),
+            )
+            return
+        }
 
         scope.launch {
             val success = runCatching {
@@ -125,6 +136,14 @@ class BackupManager(
         contentResolver: ContentResolver,
     ) {
         clearResult()
+        if (roleSessionManager?.isChild == true) {
+            Log.w(TAG, "Blocked exportDatabase in CHILD role")
+            _result.value = BackupOperationResult(
+                isSuccess = false,
+                message = application.getString(R.string.export_failed),
+            )
+            return
+        }
 
         scope.launch {
             val success = runCatching {
@@ -171,6 +190,14 @@ class BackupManager(
         onApplyStep: (suspend (RestoreApplyStep) -> Unit)?,
     ) {
         clearResult()
+        if (roleSessionManager?.isChild == true) {
+            Log.w(TAG, "Blocked full importDatabase in CHILD role")
+            _result.value = BackupOperationResult(
+                isSuccess = false,
+                message = application.getString(R.string.import_failed),
+            )
+            return
+        }
 
         scope.launch {
             val report = runCatching {
@@ -190,6 +217,10 @@ class BackupManager(
             }.getOrElse { error ->
                 Log.e(TAG, "Restore operation failed", error)
                 RestoreReport(success = false)
+            }
+
+            if (report.success) {
+                runCatching { onContentImported?.invoke() }
             }
 
             val localizedContext = resolveMessageContext()
@@ -287,6 +318,11 @@ class BackupManager(
     fun exportAndShare(
         onReady: (Uri?) -> Unit,
     ) {
+        if (roleSessionManager?.isChild == true) {
+            Log.w(TAG, "Blocked exportAndShare in CHILD role")
+            onReady(null)
+            return
+        }
         scope.launch(Dispatchers.IO) {
             val secureUri = runCatching {
                 val backupsDirectory = File(

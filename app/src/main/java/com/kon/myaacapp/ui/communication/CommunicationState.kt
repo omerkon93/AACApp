@@ -33,6 +33,12 @@ data class CommunicationState(
     val layoutSettingsLoaded: Boolean = false,
     val isLoading: Boolean = true,
 
+    val isBoardUpdateAvailable: Boolean = false,
+    val canRefreshBoardUpdates: Boolean = false,
+    val isBoardUpdateDownloading: Boolean = false,
+    val boardUpdateStatusMessage: String? = null,
+    val boardUpdateErrorMessage: String? = null,
+
     val errorMessage: String? = null,
 ) {
     val canNavigateBack: Boolean

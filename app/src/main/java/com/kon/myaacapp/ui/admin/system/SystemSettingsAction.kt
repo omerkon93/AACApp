@@ -59,13 +59,6 @@ sealed interface SystemSettingsAction {
     data object ErrorConsumed :
         SystemSettingsAction
 
-    data class ToggleAutoBackups(
-        val enabled: Boolean,
-    ) : SystemSettingsAction
-
-    data object RunAutoBackupNow :
-        SystemSettingsAction
-
     data object SimulateFailedAutoBackup :
         SystemSettingsAction
 
@@ -120,9 +113,60 @@ sealed interface SystemSettingsAction {
     data object ClearSharedFolderClicked :
         SystemSettingsAction
 
-    data object RestoreFromSharedFolder :
-        SystemSettingsAction
+    // Caregiver Board Sharing & Child Setup (Milestone 1)
+    data object ImportTherapistProfileClicked : SystemSettingsAction
 
-    data object BackUpToSharedFolder :
-        SystemSettingsAction
+    data class TherapistProfileFileSelected(
+        val uri: Uri,
+    ) : SystemSettingsAction
+
+    data class SelectProfileToPublish(
+        val profileId: String,
+    ) : SystemSettingsAction
+
+    data object ExportSelectedProfileClicked : SystemSettingsAction
+
+    data class ExportSelectedProfileDestinationPicked(
+        val uri: Uri,
+    ) : SystemSettingsAction
+
+    data object PublishSelectedBoardClicked : SystemSettingsAction
+
+    data object ConnectChildSharedFolderClicked : SystemSettingsAction
+
+    data class ChildSharedFolderSelected(
+        val treeUri: Uri,
+    ) : SystemSettingsAction
+
+    data object RefreshChildFolderBoardsClicked : SystemSettingsAction
+
+    data class AssignChildProfileSelected(
+        val profileId: String,
+        val profileName: String,
+    ) : SystemSettingsAction
+
+    data object ClearChildSetupClicked : SystemSettingsAction
+
+    // Two Caregiver Seats (Milestone 2)
+    data object SignInCaregiverAccountClicked : SystemSettingsAction
+
+    data class CaregiverAccountSignInResultReceived(
+        val intent: android.content.Intent?,
+    ) : SystemSettingsAction
+
+    data object SignOutCaregiverAccountClicked : SystemSettingsAction
+
+    data object RestoreAndLinkCaregiverPurchaseClicked : SystemSettingsAction
+
+    data object RefreshCaregiverSeatsClicked : SystemSettingsAction
+
+    data class InviteSecondCaregiverClicked(
+        val email: String,
+    ) : SystemSettingsAction
+
+    data class ReplaceSecondCaregiverClicked(
+        val email: String,
+    ) : SystemSettingsAction
+
+    data object RemoveSecondCaregiverClicked : SystemSettingsAction
 }

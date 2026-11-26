@@ -26,6 +26,11 @@ sealed interface CommunicationAction {
     data object AdminSettingsClicked :
         CommunicationAction
 
+    data object GetLatestBoardClicked :
+        CommunicationAction
+
+    data object RefreshBoardUpdatesClicked : CommunicationAction
+
     data object ErrorConsumed :
         CommunicationAction
 }

@@ -2,7 +2,17 @@ package com.kon.myaacapp.ui.admin.system
 
 import androidx.compose.runtime.Immutable
 import com.kon.myaacapp.core.locale.DownloadStatus
+import com.kon.myaacapp.domain.entitlement.CaregiverInviteStatus
+import com.kon.myaacapp.domain.entitlement.CaregiverSeatRole
+import com.kon.myaacapp.domain.entitlement.FamilySeatStatus
 import com.kon.myaacapp.domain.service.Gender
+import com.kon.myaacapp.service.backup.PublishedBoardSummary
+
+@Immutable
+data class ProfileSummaryItem(
+    val profileId: String,
+    val profileName: String,
+)
 
 @Immutable
 data class SystemSettingsState(
@@ -62,6 +72,36 @@ data class SystemSettingsState(
     val sharedFolderStatusMessage: String? = null,
     val sharedFolderErrorMessage: String? = null,
 
+    val availableProfiles: List<ProfileSummaryItem> = emptyList(),
+    val activeProfileId: String? = null,
+    val selectedPublishProfileId: String? = null,
+    val isPublishingBoard: Boolean = false,
+    val isImportingTherapistProfile: Boolean = false,
+    val isConfiguringChildFolder: Boolean = false,
+    val publishedRevisionsByProfile: Map<String, Long> = emptyMap(),
+    val publishedBoardsByProfile: Map<String, PublishedBoardSummary> = emptyMap(),
+    val boardSharingStatusMessage: String? = null,
+    val boardSharingErrorMessage: String? = null,
+
+    val childSharedFolderUri: String? = null,
+    val childSharedFolderDisplayName: String? = null,
+    val isChildSharedFolderAccessRevoked: Boolean = false,
+    val childAssignedProfileId: String? = null,
+    val childAssignedProfileName: String? = null,
+    val availablePublishedBoardsInChildFolder: List<PublishedBoardSummary> = emptyList(),
+
+    val caregiverAccountEmail: String? = null,
+    val caregiverSeatRole: CaregiverSeatRole = CaregiverSeatRole.NONE,
+    val usedCaregiverSeats: Int = 0,
+    val maxCaregiverSeats: Int = FamilySeatStatus.MAX_CAREGIVER_SEATS,
+    val invitedCaregiverEmail: String? = null,
+    val invitedCaregiverStatus: CaregiverInviteStatus? = null,
+    val isSeatBackendConfigured: Boolean = false,
+    val isCaregiverIdentityConfigured: Boolean = false,
+    val isCaregiverSeatBusy: Boolean = false,
+    val caregiverSeatStatusMessage: String? = null,
+    val caregiverSeatErrorMessage: String? = null,
+
     val statusMessage: String? = null,
     val errorMessage: String? = null,
 ) {
@@ -93,7 +133,11 @@ data class SystemSettingsState(
                     isDriveDownloading ||
                     isSharedFolderCopying ||
                     isSharedFolderChecking ||
-                    isSharedFolderDownloading
+                    isSharedFolderDownloading ||
+                    isPublishingBoard ||
+                    isImportingTherapistProfile ||
+                    isConfiguringChildFolder ||
+                    isCaregiverSeatBusy
 
     val canChangeLanguage: Boolean
         get() = !isLanguageOperationRunning

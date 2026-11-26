@@ -20,6 +20,16 @@ val familySubscriptionBasePlanId =
         ?.trim()
         ?: ""
 
+val familySeatBackendUrl =
+    (project.findProperty("myaac.familySeatBackendUrl") as? String)
+        ?.trim()
+        ?: ""
+
+val backendWebClientId =
+    (project.findProperty("myaac.backendWebClientId") as? String)
+        ?.trim()
+        ?: ""
+
 val enableProfileCapTestConfig =
     (project.findProperty("myaac.enableProfileCap") as? String)
         ?.toBooleanStrictOrNull()
@@ -130,6 +140,16 @@ android {
             "String",
             "FAMILY_SUBSCRIPTION_BASE_PLAN_ID",
             "\"$familySubscriptionBasePlanId\"",
+        )
+        buildConfigField(
+            "String",
+            "FAMILY_SEAT_BACKEND_URL",
+            "\"$familySeatBackendUrl\"",
+        )
+        buildConfigField(
+            "String",
+            "BACKEND_WEB_CLIENT_ID",
+            "\"$backendWebClientId\"",
         )
     }
 

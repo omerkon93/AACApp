@@ -43,7 +43,7 @@
     <string name="grammatical_gender">מגדר דקדוקי</string>
     <string name="male">זכר</string>
     <string name="female">נקבה</string>
-    <string name="backup_and_restore">שמירה וטעינה של פרופילים</string>
+    <string name="backup_and_restore">קובצי גיבוי ידניים לפרופילים</string>
     <string name="backup_failed">לא ניתן לשמור את הפרופילים</string>
     <string name="save_backup_locally">שמירת פרופילים במכשיר</string>
     <string name="share_backup">שיתוף פרופילים</string>
@@ -92,9 +92,9 @@
     <string name="system_preferences_guide_gender">בחרו ״זכר״ או ״נקבה״ כדי להשתמש בצורת ההקראה המתאימה, כשיש לאריח נוסח נוסף.</string>
     <string name="system_preferences_guide_language">תחת ״שפה״, בחרו ״עברית״ או ״אנגלית״. הבחירה משנה את שפת ממשק המטפל והתפריטים.</string>
     <string name="system_profile_file_guide_title">שמירה וטעינה של קובץ פרופילים</string>
-    <string name="system_profile_file_guide_save">בהגדרות המערכת, עברו אל ״שמירה וטעינה של פרופילים״ ולחצו על ״שמירת פרופילים במכשיר״.</string>
+    <string name="system_profile_file_guide_save">בהגדרות המערכת, תחת ״גיבויים״ פתחו את ״אפשרויות נוספות״ ולחצו על ״שמירת פרופילים במכשיר״.</string>
     <string name="system_profile_file_guide_destination">בחרו תיקייה שקל למצוא, למשל ״הורדות״, ולחצו על ״שמירה״ (Save). שימו לב לשם הקובץ ולתיקייה שבה שמרתם.</string>
-    <string name="system_profile_file_guide_load">כדי לפתוח עותק שמור, לחצו על ״טעינת פרופילים מקובץ״.</string>
+    <string name="system_profile_file_guide_load">כדי לפתוח עותק שמור מקובץ, תחת ״גיבויים״ פתחו את ״אפשרויות נוספות״ ולחצו על ״טעינת פרופילים מקובץ״.</string>
     <string name="system_profile_file_guide_select">פתחו את התיקייה שבה שמרתם ובדקו את שם הקובץ לפני הבחירה. בחירה בקובץ תתחיל לטעון אותו ולהחליף את הפרופילים והלוחות הנוכחיים.</string>
     <string name="profile_management_guide_title">מדריך לניהול פרופילים</string>
     <string name="profile_management_guide_open">בלשונית ״מערכת״, לחצו על ״ניהול פרופילים״ כדי לראות את הפרופילים השמורים.</string>
@@ -362,11 +362,19 @@
     <string name="avg_time_info_desc">זמן משוער שהאפליקציה הייתה פתוחה ופעילה.</string>
     <string name="active_sessions_info_desc">מספר הימים שבהם תועד שימוש באפליקציה.</string>
 
-    <!-- Automatic Backup Prototype (Debug) -->
-    <string name="auto_backup_title">פרופילים שנשמרו במכשיר</string>
-    <string name="auto_backup_disclaimer">האפליקציה שומרת עד 3 עותקים של הפרופילים, כולל הלוחות, התמונות וההקלטות. הסרת האפליקציה או מחיקת הנתונים שלה תסיר את העותקים האלה.</string>
-    <string name="auto_backup_toggle_label">שמירת פרופילים אוטומטית</string>
-    <string name="auto_backup_family_required">זמין למנויי MyAACApp Family. הפעל עקיפת דיבאג לבדיקה.</string>
+    <!-- Automatic Backups & Recovery -->
+    <string name="profile_backups_title">גיבויים</string>
+    <string name="backups_last_saved">גיבוי אחרון: %1$s</string>
+    <string name="backups_none_yet">עדיין אין גיבויים</string>
+    <string name="backups_restore_button">שחזור גיבוי</string>
+    <string name="backups_select_to_restore_title">בחירת גיבוי לשחזור</string>
+    <string name="backups_more_options_title">אפשרויות נוספות</string>
+    <string name="backups_more_options_summary">ייבוא, ייצוא ושיתוף קובצי פרופיל</string>
+    <string name="backups_profile_to_export_label">פרופיל לייצוא</string>
+    <string name="auto_backup_title">גיבויים במכשיר</string>
+    <string name="auto_backup_disclaimer">עד 3 עותקים נשמרים במכשיר. הסרת האפליקציה או מחיקת הנתונים שלה תמחק אותם.</string>
+    <string name="auto_backup_toggle_label">גיבוי אוטומטי</string>
+    <string name="auto_backup_family_required">גיבוי אוטומטי זמין למנויי Family Plus.</string>
     <string name="auto_backup_run_now">שמור פרופילים עכשיו</string>
     <string name="auto_backup_simulate_failure">הדמיית כשל בגיבוי</string>
     <string name="auto_backup_trigger_workmanager">הפעלת משימת WorkManager</string>
@@ -418,7 +426,7 @@
     <string name="drive_backup_no_account_selected">לא נבחר חשבון Google.</string>
 
     <!-- Shared Folder Backup Sync (Debug) -->
-    <string name="shared_folder_section_title">פרופילים ב־Drive</string>
+    <string name="shared_folder_section_title">תיקיית גיבוי משותפת</string>
     <string name="shared_folder_setup_title">הגדרת תיקיית פרופילים</string>
     <string name="shared_folder_watch_tutorial">מדריך לשיתוף תיקיית פרופילים</string>
     <string name="shared_folder_tutorial_next">הבא</string>
@@ -431,7 +439,7 @@
     <string name="shared_folder_tutorial_editor">פתח את תפריט ההרשאות ובחר עורך.</string>
     <string name="shared_folder_tutorial_send">לחץ על שליחה כדי לשתף את התיקייה.</string>
     <string name="profile_folder_guide_title">מדריך לבחירת תיקיית פרופילים</string>
-    <string name="profile_folder_guide_open_settings">בהגדרות המערכת, לחצו על ״הגדרת תיקיית פרופילים״.</string>
+    <string name="profile_folder_guide_open_settings">בהגדרות המערכת, תחת ״שיתוף לוחות״ פתחו את ״פרסום לוח״ ולחצו על ״חיבור תיקייה״ (או ״הגדרת תיקיית פרופילים״).</string>
     <string name="profile_folder_guide_open_picker">לחצו על ״בחר תיקיית פרופילים״ כדי לפתוח את חלון בחירת התיקיות.</string>
     <string name="profile_folder_guide_open_locations">לחצו על שלושת הקווים למעלה כדי לבדוק איפה אתם שומרים את הפרופילים.</string>
     <string name="profile_folder_guide_select_drive">ברשימה שנפתחת, בחרו Drive עם חשבון Google הרצוי. לאחר מכן עברו למקום שבו תרצו לשמור את הפרופילים.</string>
@@ -439,7 +447,7 @@
     <string name="profile_folder_guide_name_folder">הקלידו שם לתיקייה, למשל ״תיקיית פרופילים״, ולחצו על OK.</string>
     <string name="profile_folder_guide_use_folder">כשאתם בתוך התיקייה הרצויה, לחצו על ״שימוש בתיקייה זו״ (USE THIS FOLDER).</string>
     <string name="profile_folder_guide_allow">לחצו על ״אישור״ (ALLOW) כדי לתת ל־MyAACApp גישה לתיקייה שבחרתם.</string>
-    <string name="profile_folder_guide_connected">זהו! אם שם התיקייה מופיע בכחול תחת ״פרופילים ב־Drive״, התיקייה מחוברת.</string>
+    <string name="profile_folder_guide_connected">זהו! כעת ניתן לבחור פרופיל וללחוץ על ״פרסם לוח לילד״ תחת ״פרסום לוח״.</string>
     <string name="profile_sharing_guide_open">בהגדרות תיקיית הפרופילים, לחצו על ״שתף תיקיית פרופילים ב־Drive״.</string>
     <string name="profile_sharing_guide_enter_email">הקלידו את כתובת האימייל של חשבון Google במכשיר השני ולחצו על ״המשך ב־Drive״. האפליקציה פותחת את Drive ומעתיקה את הכתובת.</string>
     <string name="profile_sharing_guide_find_folder">ב־Drive, מצאו את התיקייה שחיברתם ל־MyAACApp. בדוגמה השם שלה הוא ״תיקיית פרופילים״.</string>
@@ -451,22 +459,22 @@
     <string name="profile_sharing_guide_manage_access">כדי לבדוק מי קיבל גישה, פתחו שוב את תפריט שלוש הנקודות של התיקייה ולחצו על ״ניהול גישה״ (Manage access).</string>
     <string name="profile_sharing_guide_verify_access">ודאו שהחשבון של המכשיר השני מופיע עם הרשאת ״עורך״ (Editor). במכשיר השני, פתחו את ״מדריך לחיבור לתיקייה משותפת״ בהגדרות תיקיית הפרופילים.</string>
     <string name="profile_connection_guide_title">מדריך לחיבור לתיקייה משותפת</string>
-    <string name="profile_connection_guide_open_settings">במכשיר השני, פתחו את הגדרות המערכת ולחצו על ״הגדרת תיקיית פרופילים״.</string>
+    <string name="profile_connection_guide_open_settings">במכשיר הילד (או המטפל השני), פתחו את הגדרות המערכת תחת ״שיתוף לוחות״ ולחצו על ״חיבור תיקייה״.</string>
     <string name="profile_connection_guide_open_picker">לחצו על ״בחר תיקיית פרופילים״ כדי לפתוח את חלון בחירת התיקיות.</string>
     <string name="profile_connection_guide_shared_with_me">פתחו את Drive בחשבון שאיתו שותפה התיקייה, ולחצו על ״שותף איתי״ (Shared with me). כדי להגיע ל־Drive, לחצו על שלושת הקווים למעלה ובחרו את החשבון.</string>
     <string name="profile_connection_guide_open_folder">לחצו על תיקיית הפרופילים ששותפה איתכם. הכפתור ״שימוש בתיקייה זו״ יופעל כשתיכנסו לתיקייה עצמה.</string>
     <string name="profile_connection_guide_use_folder">ודאו ששם התיקייה הרצויה מופיע למעלה, ולחצו על ״שימוש בתיקייה זו״ (USE THIS FOLDER).</string>
-    <string name="profile_connection_guide_allow">לחצו על ״אישור״ (ALLOW) כדי לתת ל־MyAACApp גישה. כששם התיקייה מופיע תחת ״פרופילים ב־Drive״, החיבור מוכן.</string>
+    <string name="profile_connection_guide_allow">לחצו על ״אישור״ (ALLOW) כדי לתת ל־MyAACApp גישה. במכשיר הילד בחרו את הפרופיל שפורסם בתיקייה.</string>
     <string name="profile_troubleshooting_guide_title">התיקייה המשותפת לא מופיעה?</string>
     <string name="profile_troubleshooting_guide_account">במכשיר השני, פתחו את תפריט שלושת הקווים בחלון בחירת התיקיות. בחרו ב־Drive עם כתובת האימייל שאליה שותפה התיקייה.</string>
     <string name="profile_troubleshooting_guide_shared_with_me">ב־Drive, פתחו ״שותף איתי״ (Shared with me) וחפשו את תיקיית הפרופילים. אם מצאתם אותה, דלגו לשלב 4.</string>
     <string name="profile_troubleshooting_guide_permissions">במכשיר הראשון, פתחו ב־Drive את תפריט התיקייה ובחרו ״ניהול גישה״ (Manage access). ודאו שלחשבון של המכשיר השני יש הרשאת ״עורך״ (Editor). לאחר תיקון ההרשאה, פתחו שוב את חלון בחירת התיקיות במכשיר השני.</string>
     <string name="profile_troubleshooting_guide_open_folder">אם מופיעה ההודעה Can’t use this folder כשאתם ב־Drive או ב״שותף איתי״, פתחו את תיקיית הפרופילים עצמה כדי להפעיל את כפתור הבחירה.</string>
-    <string name="profile_transfer_guide_title">מדריך לשמירה וטעינה מ־Drive</string>
-    <string name="profile_transfer_guide_save">במכשיר עם הלוחות המעודכנים, פתחו את ״פרופילים ב־Drive״ בהגדרות המערכת ולחצו על ״שמור פרופילים ב־Drive״.</string>
-    <string name="profile_transfer_guide_check_save">המתינו לסיום השמירה ובדקו שהמועד שמופיע ליד ״שמירה אחרונה לתיקייה״ הוא המועד הצפוי.</string>
-    <string name="profile_transfer_guide_load">במכשיר שבו תרצו להשתמש בפרופילים השמורים, ודאו שמחוברת אותה תיקייה ולחצו על ״טען פרופילים מ־Drive״.</string>
-    <string name="profile_transfer_guide_confirm">בדקו את שם הקובץ ואת מועד השמירה. טעינה תחליף את הפרופילים במכשיר הזה. אם בחרתם את הקובץ הנכון, לחצו על ״טען פרופילים״.</string>
+    <string name="profile_transfer_guide_title">מדריך לפרסום ועדכון לוח משותף</string>
+    <string name="profile_transfer_guide_save">במכשיר המטפל, תחת ״שיתוף לוחות״ פתחו את ״פרסום לוח״, בחרו פרופיל ולחצו על ״פרסם לוח לילד״.</string>
+    <string name="profile_transfer_guide_check_save">המתינו לסיום הפרסום ובדקו שמופיע מועד הפרסום האחרון והמהדורה המעודכנת.</string>
+    <string name="profile_transfer_guide_load">במכשיר הילד, ודאו שהתיקייה המשותפת מחוברת ושנבחר הפרופיל שפורסם. בלוח התקשורת לחצו על גלגל השיניים לבדיקת עדכונים.</string>
+    <string name="profile_transfer_guide_confirm">כאשר מופיע הכפתור ״קבל את הלוח העדכני״, לחצו עליו כדי לעדכן את הפרופיל המשויך מבלי לשנות פרופילים אחרים או הגדרות מכשיר.</string>
     <string name="shared_folder_share_title">שתף תיקיית פרופילים ב־Drive</string>
     <string name="shared_folder_share_explanation">הזן את כתובת האימייל של המכשיר השני. אם Drive מציג את רשימת הקבצים, לחץ על ⋮ ליד ״%1$s״, בחר שיתוף, הדבק את הכתובת והענק לחשבון הרשאת עריכה.</string>
     <string name="shared_folder_share_folder">תיקיית הפרופילים</string>
@@ -477,11 +485,11 @@
     <string name="shared_folder_share_drive_unavailable">לא ניתן לפתוח את Google Drive. פתח את אפליקציית האחסון ושתף בה את תיקיית הפרופילים.</string>
     <string name="shared_folder_setup_manage">הגדרות תיקיית הפרופילים</string>
     <string name="shared_folder_choose">בחר תיקיית פרופילים</string>
-    <string name="shared_folder_setup_instructions">ב־Drive, צור תיקייה לפרופילים או בחר את התיקייה שכבר בשימוש. לחץ על ״שימוש בתיקייה זו״.\n\nמשתמשים בחשבונות Google שונים? שתף את התיקייה עם החשבון השני בהרשאת עריכה. אם היא לא מופיעה בחלון הבחירה, הוסף לה קיצור דרך ב״האחסון שלי״.</string>
+    <string name="shared_folder_setup_instructions">כדי לשתף לוחות בין מכשיר המטפל למכשיר הילד, התקינו את Google Drive והתחברו בכל מכשיר. פתחו את התפריט בחלון בחירת התיקייה, בחרו ב־Drive, פתחו תיקייה או צרו חדשה ולחצו על ״שימוש בתיקייה זו״.\n\nמשתמשים בחשבונות Google שונים? שתפו את התיקייה עם המטפל השני בהרשאת עריכה (או הרשאת צפייה למכשיר הילד), ובמכשיר השני פתחו אותה תחת ״שותף איתי״ (Shared with me).\n\nאפשר להשתמש גם בשירות אחסון אחר שמופיע בחלון הבחירה. להעברת קבצים ידנית, פתחו ״גיבויים״ ← ״אפשרויות נוספות״.</string>
     <string name="shared_folder_setup_verified">התיקייה חוברה: %1$s</string>
     <string name="shared_folder_setup_ready">תיקיית הפרופילים מוכנה: %1$s</string>
     <string name="shared_folder_setup_checking">בודק גישה לתיקייה…</string>
-    <string name="shared_folder_setup_error">לא ניתן לפתוח את התיקייה. ודא שיש לך הרשאת עריכה ובחר בה שוב.</string>
+    <string name="shared_folder_setup_error">לא הצלחנו לאמת את הגישה לתיקייה. בדקו שיש לכם הרשאת עריכה או בחרו תיקייה אחרת ב־Google Drive או בשירות נתמך אחר.</string>
     <string name="shared_folder_clear_button">נתק תיקייה</string>
     <string name="shared_folder_selected">תיקייה שנבחרה: %1$s</string>
     <string name="shared_folder_not_selected">לא נבחרה תיקיית פרופילים</string>
@@ -492,11 +500,105 @@
     <string name="shared_folder_downloading">הפרופילים מועתקים מהתיקייה…</string>
     <string name="shared_folder_ready_title">הפרופילים מוכנים לטעינה</string>
     <string name="shared_folder_ready_desc">הפרופילים שנשמרו ב־%1$s מוכנים. אישור יחליף את הפרופילים שבמכשיר זה.</string>
-    <string name="shared_folder_restore_now">טען פרופילים מ־Drive</string>
-    <string name="shared_folder_back_up_now">שמור פרופילים ב־Drive</string>
+    <string name="shared_folder_restore_now">שחזר את כל הפרופילים</string>
+    <string name="shared_folder_back_up_now">גבה את כל הפרופילים</string>
     <string name="shared_folder_status_up_to_date">עותק זה של הפרופילים כבר שמור בתיקייה.</string>
     <string name="shared_folder_status_no_backups">עדיין לא נמצאו פרופילים שמורים בתיקייה זו.</string>
     <string name="shared_folder_error_revoked">הגישה לתיקייה אבדה. פתח את הגדרות תיקיית הפרופילים ובחר אותה שוב.</string>
     <string name="shared_folder_error_copy">לא ניתן לשמור את הפרופילים בתיקייה. האפליקציה תנסה שוב.</string>
     <string name="shared_folder_error_download">לא ניתן לקבל את הפרופילים מהתיקייה. נסה לטעון אותם שוב.</string>
+
+    <!-- Family Plus Board Sharing & Caregiver/Child Roles -->
+    <string name="board_sharing_section_title">שיתוף לוחות</string>
+    <string name="board_sharing_family_required">נדרש מנוי Family Plus פעיל כדי לפרסם לוחות משותפים.</string>
+    <string name="board_sharing_caregiver_only">פעולה זו זמינה במצב מטפל בלבד.</string>
+
+    <!-- Therapist Import & Caregiver Publish -->
+    <string name="board_sharing_caregiver_heading">פרסום לוח</string>
+    <string name="board_sharing_import_therapist_button">ייבוא פרופיל מקלינאי/ת</string>
+    <string name="board_sharing_export_profile_button">ייצוא הפרופיל הנבחר</string>
+    <string name="board_sharing_import_review_ready">הפרופיל ״%1$s״ יובא לסקירה. בדוק וערוך את הלוח לפני פרסום לילד.</string>
+    <string name="board_sharing_import_failed">ייבוא קובץ הפרופיל נכשל. הקובץ פגום או שאינו נתמך.</string>
+    <string name="board_sharing_export_profile_success">הפרופיל ״%1$s״ יוצא בהצלחה.</string>
+    <string name="board_sharing_export_profile_failed">ייצוא הפרופיל נכשל.</string>
+    <string name="board_sharing_select_profile_to_publish">פרופיל לפרסום</string>
+    <string name="board_sharing_publish_button">פרסם לוח לילד</string>
+    <string name="board_sharing_publishing">מפרסם את הלוח המאושר לתיקייה המשותפת…</string>
+    <string name="board_sharing_publish_success">הלוח ״%1$s״ פורסם בהצלחה (מהדורה %2$d).</string>
+    <string name="board_sharing_publish_failed">פרסום הלוח נכשל. בדוק את החיבור והרשאת העריכה בתיקייה המשותפת.</string>
+    <string name="board_sharing_connect_folder">חיבור תיקייה</string>
+    <string name="board_sharing_publish_folder_required">בחר תחילה תיקיית פרופילים משותפת עם הרשאת עריכה כדי לפרסם לוח.</string>
+    <string name="board_sharing_last_published_revision">מהדורה אחרונה שפורסמה ממכשיר זה: מהדורה %1$d</string>
+    <string name="board_sharing_last_published_at_revision">פרסום אחרון: %1$s (מהדורה %2$d)</string>
+
+    <!-- Child Device Setup & Scoped Update -->
+    <string name="board_sharing_child_setup_heading">מכשיר הילד</string>
+    <string name="board_sharing_child_setup_desc">חברו את התיקייה המשותפת לקריאה בלבד ובחרו פרופיל. לחיצה על גלגל השיניים בודקת עדכונים. לחיצה ארוכה פותחת את הגדרות המטפל.</string>
+    <string name="board_sharing_child_connect_prompt">חברו את התיקייה המשותפת כדי לבחור לוח שפורסם עבור מכשיר הילד.</string>
+    <string name="board_sharing_child_connect_folder">חיבור תיקייה</string>
+    <string name="board_sharing_child_manage_setup">ניהול הגדרה</string>
+    <string name="board_sharing_child_no_published_boards">עדיין לא נמצאו לוחות שפורסמו בתיקייה זו. פרסמו לוח ממכשיר המטפל ולחצו על ״רענון לוחות שפורסמו״.</string>
+    <string name="board_sharing_child_disconnect_setup">ניתוק מכשיר הילד</string>
+    <string name="board_sharing_child_folder_connected">תיקיית הילד מחוברת: %1$s</string>
+    <string name="board_sharing_child_folder_not_connected">לא חוברה תיקייה למכשיר הילד</string>
+    <string name="board_sharing_child_assign_profile_label">בחירת פרופיל</string>
+    <string name="board_sharing_child_assigned_profile_value">פרופיל משויך: %1$s</string>
+    <string name="board_sharing_child_no_profile_assigned">יש לבחור פרופיל</string>
+    <string name="board_sharing_child_setup_complete">מכשיר הילד מוכן עבור ״%1$s״. הכפתור לעדכון הלוח יופיע כשיש עדכון זמין.</string>
+    <string name="board_sharing_child_setup_cleared">הגדרת מכשיר הילד הוסרה.</string>
+    <string name="board_sharing_child_refresh_folder_profiles">רענון לוחות שפורסמו</string>
+
+    <!-- Child Communication Screen Strings -->
+    <string name="child_board_get_latest_button">קבל את הלוח העדכני</string>
+    <string name="child_board_update_available">קיים עדכון לוח מאושר</string>
+    <string name="child_board_downloading">מוריד עדכון לוח… ניתן להמשיך להשתמש בלוח</string>
+    <string name="child_board_updated_success">הלוח עודכן למהדורה האחרונה (%1$d).</string>
+    <string name="child_board_already_up_to_date">הלוח כבר מעודכן למהדורה האחרונה.</string>
+    <string name="child_board_update_failed">עדכון הלוח נכשל. הלוח הנוכחי נשמר ללא שינוי.</string>
+    <string name="child_board_access_revoked">הגישה לתיקייה המשותפת אבדה. בקש ממטפל לחבר את התיקייה מחדש.</string>
+
+    <!-- Two Caregiver Seats (Milestone 2) -->
+    <string name="caregiver_seat_section_heading">ניהול מטפלים</string>
+    <string name="caregiver_seat_drive_permission_note">מנוי אחד כולל שני מטפלים. בעל התיקייה מעניק גישה דרך אפליקציית האחסון.</string>
+    <string name="caregiver_seat_sign_in_button">התחבר לחשבון מטפל</string>
+    <string name="caregiver_seat_sign_out_button">התנתק מחשבון מטפל</string>
+    <string name="caregiver_seat_signed_in_as">מחובר כ־%1$s</string>
+    <string name="caregiver_seat_not_signed_in">לא מחובר לחשבון מטפל</string>
+    <string name="caregiver_seat_restore_and_link_button">שחזר וקשר מנוי / הפעל הזמנה</string>
+    <string name="caregiver_seat_refresh_button">רענן סטטוס מושבים</string>
+    <string name="caregiver_seat_usage_summary">מושבי מטפלים בשימוש: %1$d מתוך %2$d</string>
+    <string name="caregiver_seat_owner_active_status">בעל המנוי פעיל — הרשאות שיתוף לוחות מאושרות.</string>
+    <string name="caregiver_seat_invited_active_status">מטפל מוזמן פעיל — הרשאות שיתוף לוחות מאושרות.</string>
+    <string name="caregiver_seat_invited_summary">מטפל שני: %1$s (%2$s)</string>
+    <string name="caregiver_seat_invite_email_label">אימייל של המטפל השני</string>
+    <string name="caregiver_seat_invite_button">הזמן מטפל שני</string>
+    <string name="caregiver_seat_replace_button">החלף מטפל שני</string>
+    <string name="caregiver_seat_remove_button">הסר מטפל שני</string>
+    <string name="caregiver_seat_invite_sent">נשלחה הזמנה למטפל השני: %1$s</string>
+    <string name="caregiver_seat_replaced">המטפל השני הוחלף ב־%1$s</string>
+    <string name="caregiver_seat_removed">המטפל השני הוסר מהמנוי.</string>
+    <string name="caregiver_seat_signed_out">נותקת מחשבון המטפל.</string>
+    <string name="caregiver_seat_signed_in_backend_pending">מחובר כ־%1$s. שרת אימות המושבים טרם הוגדר בסביבה זו.</string>
+    <string name="caregiver_seat_signed_in_no_seat">מחובר. לחץ על ״שחזר וקשר מנוי / הפעל הזמנה״ כדי לאמת גישה.</string>
+    <string name="caregiver_seat_no_active_entitlement">לא נמצאה זכאות Family Plus פעילה או הזמנה עבור חשבון זה.</string>
+    <string name="caregiver_seat_backend_not_configured">הזמנת מטפלים אינה זמינה בגרסה זו. בעל המנוי עדיין יכול לפרסם לוחות.</string>
+    <string name="caregiver_seat_identity_not_configured">זיהוי חשבון Google לשרת (Web Client ID) טרם הוגדר בגרסה זו.</string>
+    <string name="caregiver_seat_sign_in_required">יש להתחבר תחילה לחשבון מטפל.</string>
+    <string name="caregiver_seat_limit_reached">מגבלת המושבים מלאה (2 מטפלים). החלף או הסר את המטפל השני כדי להזמין אחר.</string>
+    <string name="caregiver_seat_owner_only">רק בעל המנוי יכול להזמין, להחליף או להסיר את המטפל השני.</string>
+    <string name="caregiver_seat_access_revoked">גישת Family Plus פגה, זוכתה או הוסרה על ידי בעל המנוי.</string>
+    <string name="caregiver_seat_invite_not_found">לא נמצאה הזמנה ממתינה עבור חשבון זה.</string>
+    <string name="caregiver_seat_invalid_email">אנא הזן כתובת אימייל תקינה.</string>
+    <string name="caregiver_seat_generic_error">לא ניתן לעדכן את פרטי המושבים כעת. נסה שוב.</string>
+    <string name="board_settings_open_caregiver">הגדרות מטפל</string>
+    <string name="board_settings_refresh_updates">בדיקת עדכונים ללוח</string>
+    <string name="system_family_plus_required">גיבוי אוטומטי דורש מנוי Family Plus</string>
+    <string name="system_automatic_backups_on">גיבוי אוטומטי פעיל</string>
+    <string name="system_automatic_backups_off">גיבוי אוטומטי כבוי</string>
+    <string name="system_reconnect_folder">יש לחבר את התיקייה מחדש</string>
+    <string name="system_folder_connected">התיקייה מחוברת</string>
+    <string name="system_change_folder">החלפת תיקייה</string>
+    <string name="system_caregiver_invites_unavailable">הזמנות אינן זמינות</string>
+    <string name="system_section_expanded">פתוח</string>
+    <string name="system_section_collapsed">סגור</string>
 </resources>

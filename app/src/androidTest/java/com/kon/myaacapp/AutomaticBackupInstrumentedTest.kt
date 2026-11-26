@@ -34,6 +34,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -77,7 +78,7 @@ class AutomaticBackupInstrumentedTest {
 
     @After
     fun tearDown() {
-        AutomaticBackupWorker.overrideDependenciesForTesting = null
+        AutomaticBackupWorker.overrideBackupManagerForTesting = null
         runBlocking {
             createdStacks.forEach { stack ->
                 stack.scope.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin()
@@ -153,6 +154,7 @@ class AutomaticBackupInstrumentedTest {
             aacRepository = aacRepository,
             settingsRepository = settingsRepository,
             scope = scope,
+            familyEntitlementProvider = entitlementProvider,
         )
 
         return IsolatedUserStack(
@@ -463,31 +465,30 @@ class AutomaticBackupInstrumentedTest {
 
     /**
      * Verification 5:
-     * Exercise the WorkManager path.
-     * Assert that a changed board produces a new ZIP and an identical board produces none.
-     * Check snapshot counts and filenames, and verify that turning off automatic backups cancels the periodic job.
+     * Exercise the WorkManager path and automatic Family Plus activation without opt-in.
+     * Assert that even when the legacy automatic_backups_enabled preference is false,
+     * Family Plus schedules the periodic job and runs backups, a changed board produces a new ZIP,
+     * an identical board produces none, and losing Family Plus cancels the periodic job.
      */
     @Test
-    fun verification5_workManagerPath_changedCreatesNewZip_identicalSkips_disablingCancelsPeriodicJob() = runBlocking {
+    fun verification5_workManagerPath_worksWithoutOptInWhenLegacySwitchOff_changedCreatesNewZip_identicalSkips(): Unit = runBlocking {
         val stack = createUserStack("workmanager_dedup", isFamilyActive = true)
+        // Simulate a device where the old "Automatic backups" switch had been turned off
+        stack.settingsRepository.updateAutomaticBackupsEnabled(false)
         stack.settingsRepository.updateInterfaceLanguageCode("en")
         val tileFile = seedBoardWithProfileAndTile(stack, profileId = "default", tileLabel = "WM Initial")
 
         val workManager = WorkManager.getInstance(targetContext)
-        AutomaticBackupWorker.overrideDependenciesForTesting = stack.autoBackupManager to stack.settingsRepository
+        AutomaticBackupWorker.overrideBackupManagerForTesting = stack.autoBackupManager
 
         try {
-            // 1. Enable automatic backups and verify periodic job is scheduled
-            stack.autoBackupManager.setAutomaticBackupsEnabled(true)
-            stack.settingsRepository.automaticBackupsEnabledFlow.first { it }
-            delay(150)
-
-            val periodicInfos = workManager.getWorkInfosForUniqueWork(AutomaticBackupManager.PERIODIC_WORK_NAME).get()
-            assertFalse("Periodic job must be scheduled", periodicInfos.isEmpty())
-            assertTrue(
-                "Periodic job must be ENQUEUED or RUNNING",
-                periodicInfos[0].state == WorkInfo.State.ENQUEUED || periodicInfos[0].state == WorkInfo.State.RUNNING,
-            )
+            // 1. Verify automatic backups are enabled without opt-in and periodic job is scheduled
+            assertFalse(stack.settingsRepository.automaticBackupsEnabledFlow.first())
+            assertTrue(stack.autoBackupManager.shouldRunScheduledBackup())
+            withTimeout(5_000) {
+                workManager.getWorkInfosForUniqueWorkFlow(AutomaticBackupManager.PERIODIC_WORK_NAME)
+                    .first { jobs -> jobs.any { !it.state.isFinished } }
+            }
 
             // 2. Run WorkManager one-time job for initial board -> creates 1st ZIP
             stack.autoBackupManager.triggerOneTimeWorkNow()
@@ -517,22 +518,117 @@ class AutomaticBackupInstrumentedTest {
             assertEquals("Changed board WorkManager run must create a 2nd snapshot", 2, afterChangedRun.size)
             assertNotEquals("New snapshot must have a new filename", firstZipName, afterChangedRun[0].fileName)
 
-            // 5. Disable automatic backups -> cancels periodic job
-            stack.autoBackupManager.setAutomaticBackupsEnabled(false)
-            stack.settingsRepository.automaticBackupsEnabledFlow.first { !it }
-            delay(150)
+            // Pause the periodic job on Family Plus downgrade and resume automatically on upgrade
+            stack.entitlementProvider.setFamilyEntitlementActive(false)
+            assertFalse(stack.autoBackupManager.shouldRunScheduledBackup())
+            withTimeout(5_000) {
+                workManager.getWorkInfosForUniqueWorkFlow(AutomaticBackupManager.PERIODIC_WORK_NAME)
+                    .first { jobs -> jobs.isNotEmpty() && jobs.all { it.state.isFinished } }
+            }
+            assertEquals(2, stack.autoBackupManager.getSnapshots().size)
 
-            val canceledInfos = workManager.getWorkInfosForUniqueWork(AutomaticBackupManager.PERIODIC_WORK_NAME).get()
-            assertFalse(canceledInfos.isEmpty())
-            assertEquals(
-                "Disabling automatic backups must cancel periodic job",
-                WorkInfo.State.CANCELLED,
-                canceledInfos[0].state,
-            )
+            stack.entitlementProvider.setFamilyEntitlementActive(true)
+            assertTrue(stack.autoBackupManager.shouldRunScheduledBackup())
+            withTimeout(5_000) {
+                workManager.getWorkInfosForUniqueWorkFlow(AutomaticBackupManager.PERIODIC_WORK_NAME)
+                    .first { jobs -> jobs.any { !it.state.isFinished } }
+            }
         } finally {
-            AutomaticBackupWorker.overrideDependenciesForTesting = null
+            AutomaticBackupWorker.overrideBackupManagerForTesting = null
             workManager.cancelUniqueWork(AutomaticBackupManager.PERIODIC_WORK_NAME)
             workManager.cancelUniqueWork(AutomaticBackupManager.ONE_TIME_WORK_NAME)
+            workManager.cancelUniqueWork(AutomaticBackupManager.PENDING_EDIT_WORK_NAME)
+        }
+    }
+
+    /**
+     * Verification 6:
+     * Verify saved edits trigger a debounced local backup, rapid edits are grouped into one snapshot,
+     * ordinary board usage (click counts, profile switches) creates no backup, and pending backup
+     * work survives an app restart.
+     */
+    @Test
+    fun verification6_savedEditsGroupRapidChanges_ignoreBoardClicks_andSurviveRestart() = runBlocking {
+        val stack = createUserStack("edit_triggers_and_restart", isFamilyActive = true)
+        val fastManager = AutomaticBackupManager(
+            context = stack.context,
+            backupService = stack.backupService,
+            profileRepository = stack.profileRepository,
+            aacRepository = stack.aacRepository,
+            settingsRepository = stack.settingsRepository,
+            scope = stack.scope,
+            familyEntitlementProvider = stack.entitlementProvider,
+            editDebounceMs = 150L,
+            startupReadyInitially = true,
+        )
+        stack.profileRepository.setBoardContentChangedListener { fastManager.onContentChanged() }
+        stack.aacRepository.setBoardContentChangedListener { fastManager.onContentChanged() }
+        stack.settingsRepository.setBoardContentChangedListener { fastManager.onContentChanged() }
+
+        seedBoardWithProfileAndTile(stack, profileId = "default", tileLabel = "Initial")
+
+        // Ordinary board usage (click counts) must NOT trigger a backup
+        repeat(4) {
+            stack.aacRepository.incrementClickCount("tile_1", null)
+        }
+        delay(300)
+        assertEquals(0, fastManager.getSnapshots().size)
+        assertFalse(stack.settingsRepository.automaticBackupPendingFlow.first())
+
+        // Group rapid edits (tile insert + layout changes) into 1 local snapshot
+        stack.settingsRepository.updateGridColumns(4)
+        stack.settingsRepository.updateGridRows(4)
+        stack.aacRepository.insertTile(
+            com.kon.myaacapp.data.local.entity.AACTile(
+                id = "grouped_tile",
+                label = "Cookie",
+                ttsText = "Cookie",
+                isCategory = false,
+                cellIndex = 1,
+                languageCode = "he",
+            ),
+        )
+        withTimeout(5_000) {
+            while (fastManager.getSnapshots().isEmpty() || fastManager.isOperationRunning()) {
+                delay(25)
+            }
+        }
+        delay(250)
+        assertEquals("Rapid edits must group into 1 snapshot", 1, fastManager.getSnapshots().size)
+
+        // Simulate pending backup surviving restart: mark pending with a new edit on a long-debounce manager,
+        // cancel scope, then boot a fresh manager on the same filesDir & DataStore.
+        val restartScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            stack.settingsRepository.setBoardContentChangedListener(null)
+            stack.settingsRepository.updateGridColumns(6)
+            stack.settingsRepository.updateAutomaticBackupPending(true)
+
+            val restartedManager = AutomaticBackupManager(
+                context = stack.context,
+                backupService = stack.backupService,
+                profileRepository = stack.profileRepository,
+                aacRepository = stack.aacRepository,
+                settingsRepository = stack.settingsRepository,
+                scope = restartScope,
+                familyEntitlementProvider = stack.entitlementProvider,
+                editDebounceMs = 80L,
+                startupReadyInitially = false,
+            )
+            delay(150)
+            assertEquals("Must wait for markStartupReady before flushing pending backup", 1, restartedManager.getSnapshots().size)
+
+            restartedManager.markStartupReady()
+            withTimeout(5_000) {
+                while (restartedManager.getSnapshots().size < 2 || restartedManager.isOperationRunning()) {
+                    delay(25)
+                }
+            }
+            assertEquals("Pending backup must flush after restart", 2, restartedManager.getSnapshots().size)
+            assertFalse(stack.settingsRepository.automaticBackupPendingFlow.first())
+        } finally {
+            restartScope.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin()
+            WorkManager.getInstance(targetContext).cancelUniqueWork(AutomaticBackupManager.PENDING_EDIT_WORK_NAME)
         }
     }
 

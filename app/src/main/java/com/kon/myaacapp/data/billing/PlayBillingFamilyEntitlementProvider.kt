@@ -2,15 +2,23 @@ package com.kon.myaacapp.data.billing
 
 import android.util.Log
 import com.android.billingclient.api.BillingClient
+import com.kon.myaacapp.data.repository.SettingsRepository
+import com.kon.myaacapp.domain.entitlement.BackendSubscriptionStatus
 import com.kon.myaacapp.domain.entitlement.BillingFeedback
+import com.kon.myaacapp.domain.entitlement.CaregiverIdentityProvider
+import com.kon.myaacapp.domain.entitlement.CaregiverSeatRole
 import com.kon.myaacapp.domain.entitlement.FamilyEntitlementProvider
 import com.kon.myaacapp.domain.entitlement.FamilyEntitlementState
 import com.kon.myaacapp.domain.entitlement.FamilyPlanOfferDetails
+import com.kon.myaacapp.domain.entitlement.FamilySeatBackendClient
+import com.kon.myaacapp.domain.entitlement.FamilySeatStatus
 import com.kon.myaacapp.domain.entitlement.FamilyUpgradeOutcome
+import com.kon.myaacapp.domain.entitlement.LinkPlayPurchaseRequest
 import com.kon.myaacapp.domain.entitlement.ProfileLimitPolicy
 import com.kon.myaacapp.domain.entitlement.ProfilePlanTier
+import com.kon.myaacapp.domain.entitlement.SeatBackendErrorCode
+import com.kon.myaacapp.domain.entitlement.SeatBackendException
 import com.kon.myaacapp.domain.entitlement.SubscriptionBillingState
-import com.kon.myaacapp.data.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +42,8 @@ class PlayBillingFamilyEntitlementProvider(
         2_000L * (1 shl (attempt - 1))
     },
     private val settingsRepository: SettingsRepository? = null,
+    private val identityProvider: CaregiverIdentityProvider? = null,
+    private val seatBackendClient: FamilySeatBackendClient? = null,
 ) : FamilyEntitlementProvider {
 
     private val operationMutex = Mutex()
@@ -52,6 +62,8 @@ class PlayBillingFamilyEntitlementProvider(
                 isAutoRenewing = cached.isAutoRenewing,
                 hasPendingPurchase = false,
                 isCachedOfflineEntitlement = cachedActive,
+                caregiverSeatRole = cached.caregiverSeatRole,
+                isServerVerified = cached.isServerVerified,
             ),
         )
 
@@ -66,11 +78,13 @@ class PlayBillingFamilyEntitlementProvider(
                                 isAutoRenewing = true,
                             )
                         } else {
-                            val cached = cache.read()
+                            val latestCached = cache.read()
                             current.copy(
-                                tier = cached.tier,
-                                subscriptionState = cached.subscriptionState,
-                                isAutoRenewing = cached.isAutoRenewing,
+                                tier = latestCached.tier,
+                                subscriptionState = latestCached.subscriptionState,
+                                isAutoRenewing = latestCached.isAutoRenewing,
+                                caregiverSeatRole = latestCached.caregiverSeatRole,
+                                isServerVerified = latestCached.isServerVerified,
                             )
                         }
                     }
@@ -87,6 +101,42 @@ class PlayBillingFamilyEntitlementProvider(
 
     override val entitlementState: StateFlow<FamilyEntitlementState> =
         _entitlementState.asStateFlow()
+
+    suspend fun applyVerifiedSeatStatus(seatStatus: FamilySeatStatus) {
+        operationMutex.withLock {
+            applySeatStatusLocked(seatStatus)
+        }
+    }
+
+    suspend fun handleCaregiverSignedOut() {
+        operationMutex.withLock {
+            val current = _entitlementState.value
+            if (current.caregiverSeatRole == CaregiverSeatRole.INVITED_CAREGIVER || current.isServerVerified) {
+                cache.writeVerified(
+                    CachedFamilyEntitlement(
+                        tier = ProfilePlanTier.FREE,
+                        subscriptionState = SubscriptionBillingState.NONE,
+                        isAutoRenewing = false,
+                        productId = productId,
+                        lastVerifiedEpochMs = nowEpochMsProvider(),
+                        caregiverSeatRole = CaregiverSeatRole.NONE,
+                        isServerVerified = false,
+                    ),
+                )
+                _entitlementState.update {
+                    it.copy(
+                        tier = ProfilePlanTier.FREE,
+                        subscriptionState = SubscriptionBillingState.NONE,
+                        isAutoRenewing = false,
+                        hasPendingPurchase = false,
+                        isCachedOfflineEntitlement = false,
+                        caregiverSeatRole = CaregiverSeatRole.NONE,
+                        isServerVerified = false,
+                    )
+                }
+            }
+        }
+    }
 
     override suspend fun refreshEntitlements() {
         operationMutex.withLock {
@@ -146,7 +196,7 @@ class PlayBillingFamilyEntitlementProvider(
             // Refresh existing purchases first so an already-owned subscription restores instead of failing.
             val (preCheckResult, existingPurchases) = gateway.querySubscriptionPurchases()
             if (preCheckResult.isOk) {
-                applyAuthoritativePurchases(existingPurchases)
+                applyAuthoritativePurchases(existingPurchases, isExplicitRestore = false)
                 val current = _entitlementState.value
                 if (current.hasFamilyEntitlement) {
                     return@withLock FamilyUpgradeOutcome.Activated
@@ -169,7 +219,7 @@ class PlayBillingFamilyEntitlementProvider(
                 BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                     val (recheckResult, refreshed) = gateway.querySubscriptionPurchases()
                     if (recheckResult.isOk) {
-                        applyAuthoritativePurchases(refreshed)
+                        applyAuthoritativePurchases(refreshed, isExplicitRestore = false)
                         if (_entitlementState.value.hasFamilyEntitlement) {
                             return@withLock FamilyUpgradeOutcome.Activated
                         }
@@ -200,6 +250,18 @@ class PlayBillingFamilyEntitlementProvider(
             _entitlementState.update { it.copy(lastBillingFeedback = BillingFeedback.NONE) }
             val connectionResult = gateway.ensureConnected()
             if (!connectionResult.isOk) {
+                if (canAttemptBackendSeatSync()) {
+                    val backendError = syncNoPlayPurchaseWithBackendLocked(isExplicitRestore = true)
+                    if (_entitlementState.value.hasFamilyEntitlement) {
+                        return@withLock FamilyUpgradeOutcome.Activated
+                    }
+                    if (backendError != null) {
+                        return@withLock FamilyUpgradeOutcome.Failed(
+                            reason = backendError.message,
+                            feedback = mapSeatErrorFeedback(backendError),
+                        )
+                    }
+                }
                 val feedback = mapErrorFeedback(connectionResult)
                 _entitlementState.update { it.copy(lastBillingFeedback = feedback) }
                 return@withLock if (feedback == BillingFeedback.BILLING_UNAVAILABLE) {
@@ -227,7 +289,16 @@ class PlayBillingFamilyEntitlementProvider(
                 }
             }
 
-            applyAuthoritativePurchases(purchases)
+            val backendError = applyAuthoritativePurchases(purchases, isExplicitRestore = true)
+            if (backendError != null) {
+                val feedback = mapSeatErrorFeedback(backendError)
+                _entitlementState.update { it.copy(lastBillingFeedback = feedback) }
+                return@withLock FamilyUpgradeOutcome.Failed(
+                    reason = backendError.message,
+                    feedback = feedback,
+                )
+            }
+
             val updated = _entitlementState.value
             when {
                 updated.hasFamilyEntitlement -> FamilyUpgradeOutcome.Activated
@@ -256,7 +327,7 @@ class PlayBillingFamilyEntitlementProvider(
         operationMutex.withLock {
             when (billingResult.responseCode) {
                 BillingClient.BillingResponseCode.OK -> {
-                    applyAuthoritativePurchases(purchases)
+                    applyAuthoritativePurchases(purchases, isExplicitRestore = false)
                 }
 
                 BillingClient.BillingResponseCode.USER_CANCELED -> {
@@ -268,7 +339,7 @@ class PlayBillingFamilyEntitlementProvider(
                 BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                     val (queryResult, owned) = gateway.querySubscriptionPurchases()
                     if (queryResult.isOk) {
-                        applyAuthoritativePurchases(owned)
+                        applyAuthoritativePurchases(owned, isExplicitRestore = false)
                     }
                 }
 
@@ -292,6 +363,11 @@ class PlayBillingFamilyEntitlementProvider(
 
         val connectionResult = gateway.ensureConnected()
         if (!connectionResult.isOk) {
+            if (canAttemptBackendSeatSync()) {
+                _entitlementState.update { it.copy(isLoadingStoreOffer = false) }
+                syncNoPlayPurchaseWithBackendLocked(isExplicitRestore = false)
+                return
+            }
             _entitlementState.update { current ->
                 current.copy(
                     isLoadingStoreOffer = false,
@@ -337,10 +413,13 @@ class PlayBillingFamilyEntitlementProvider(
             return
         }
 
-        applyAuthoritativePurchases(purchases)
+        applyAuthoritativePurchases(purchases, isExplicitRestore = false)
     }
 
-    private suspend fun applyAuthoritativePurchases(purchases: List<GatewayPurchase>) {
+    private suspend fun applyAuthoritativePurchases(
+        purchases: List<GatewayPurchase>,
+        isExplicitRestore: Boolean,
+    ): Throwable? {
         val matchingPurchases = purchases.filter { purchase ->
             purchase.products.contains(productId) &&
                 (purchase.packageName.isBlank() || purchase.packageName == appPackageName)
@@ -356,6 +435,44 @@ class PlayBillingFamilyEntitlementProvider(
                 acknowledgeWithRetry(verifiedPurchased.purchaseToken)
             }
 
+            if (canAttemptBackendSeatSync()) {
+                val idToken = identityProvider?.getValidIdToken(forceRefresh = false)?.getOrNull()
+                val backend = seatBackendClient
+                if (idToken != null && backend != null) {
+                    val linkResult = backend.verifyAndLinkPlayPurchase(
+                        idToken = idToken,
+                        request = LinkPlayPurchaseRequest(
+                            packageName = appPackageName,
+                            productId = productId,
+                            purchaseToken = verifiedPurchased.purchaseToken,
+                            orderId = verifiedPurchased.orderId,
+                        ),
+                    )
+                    if (linkResult.isSuccess) {
+                        val seatStatus = linkResult.getOrThrow()
+                        applySeatStatusLocked(seatStatus)
+                        return if (!seatStatus.hasBoardSharingEntitlement && isExplicitRestore) {
+                            SeatBackendException(
+                                code = SeatBackendErrorCode.SUBSCRIPTION_INACTIVE,
+                                message = "Subscription is ${seatStatus.subscriptionStatus.name.lowercase()}",
+                            )
+                        } else {
+                            null
+                        }
+                    }
+
+                    val error = linkResult.exceptionOrNull()
+                    if (error is SeatBackendException && error.code in AUTHORITATIVE_DENIAL_CODES) {
+                        markEntitlementInactiveLocked()
+                        _entitlementState.update {
+                            it.copy(lastBillingFeedback = mapSeatErrorFeedback(error))
+                        }
+                        return error
+                    }
+                    // Transient backend error: preserve Play-verified entitlement locally.
+                }
+            }
+
             val subState = if (verifiedPurchased.isAutoRenewing) {
                 SubscriptionBillingState.ACTIVE
             } else {
@@ -369,6 +486,8 @@ class PlayBillingFamilyEntitlementProvider(
                     isAutoRenewing = verifiedPurchased.isAutoRenewing,
                     productId = productId,
                     lastVerifiedEpochMs = nowEpochMsProvider(),
+                    caregiverSeatRole = CaregiverSeatRole.OWNER,
+                    isServerVerified = false,
                 ),
             )
 
@@ -380,9 +499,11 @@ class PlayBillingFamilyEntitlementProvider(
                     hasPendingPurchase = false,
                     isCachedOfflineEntitlement = false,
                     lastBillingFeedback = BillingFeedback.NONE,
+                    caregiverSeatRole = CaregiverSeatRole.OWNER,
+                    isServerVerified = false,
                 )
             }
-            return
+            return null
         }
 
         val pendingPurchase = matchingPurchases.firstOrNull { purchase ->
@@ -398,6 +519,8 @@ class PlayBillingFamilyEntitlementProvider(
                     isAutoRenewing = false,
                     productId = productId,
                     lastVerifiedEpochMs = nowEpochMsProvider(),
+                    caregiverSeatRole = CaregiverSeatRole.NONE,
+                    isServerVerified = false,
                 ),
             )
 
@@ -409,12 +532,14 @@ class PlayBillingFamilyEntitlementProvider(
                     hasPendingPurchase = true,
                     isCachedOfflineEntitlement = false,
                     lastBillingFeedback = BillingFeedback.PURCHASE_PENDING,
+                    caregiverSeatRole = CaregiverSeatRole.NONE,
+                    isServerVerified = false,
                 )
             }
-            return
+            return null
         }
 
-        // Authoritative OK response from Play with no active/pending Family subscription.
+        // Authoritative OK response from Play with no active/pending Family subscription on this Play account.
         if (com.kon.myaacapp.BuildConfig.DEBUG && settingsRepository?.readDebugFamilyOverride() == true) {
             _entitlementState.update { current ->
                 current.copy(
@@ -424,9 +549,170 @@ class PlayBillingFamilyEntitlementProvider(
                     hasPendingPurchase = false,
                 )
             }
-            return
+            return null
         }
 
+        if (canAttemptBackendSeatSync()) {
+            return syncNoPlayPurchaseWithBackendLocked(isExplicitRestore = isExplicitRestore)
+        }
+
+        markEntitlementInactiveLocked()
+        return null
+    }
+
+    private fun canAttemptBackendSeatSync(): Boolean {
+        val backend = seatBackendClient ?: return false
+        val identity = identityProvider ?: return false
+        return backend.isConfigured && identity.currentAccount.value != null
+    }
+
+    private suspend fun syncNoPlayPurchaseWithBackendLocked(
+        isExplicitRestore: Boolean,
+    ): Throwable? {
+        val backend = seatBackendClient ?: return null
+        val identity = identityProvider ?: return null
+        val tokenResult = identity.getValidIdToken(forceRefresh = false)
+        val idToken = tokenResult.getOrElse { err ->
+            if (err is SeatBackendException && err.code == SeatBackendErrorCode.NETWORK_ERROR) {
+                _entitlementState.update { current ->
+                    current.copy(isCachedOfflineEntitlement = current.tier == ProfilePlanTier.FAMILY)
+                }
+                return if (isExplicitRestore) err else null
+            }
+            markEntitlementInactiveLocked()
+            return if (isExplicitRestore) err else null
+        }
+
+        val statusResult = backend.fetchSeatStatus(idToken)
+        if (statusResult.isSuccess) {
+            val status = statusResult.getOrThrow()
+            if (status.hasBoardSharingEntitlement) {
+                applySeatStatusLocked(status)
+                return null
+            }
+
+            if (isExplicitRestore) {
+                val claimResult = backend.claimInvitedSeat(idToken)
+                if (claimResult.isSuccess) {
+                    val claimed = claimResult.getOrThrow()
+                    applySeatStatusLocked(claimed)
+                    return if (claimed.hasBoardSharingEntitlement) {
+                        null
+                    } else {
+                        null
+                    }
+                }
+                val claimErr = claimResult.exceptionOrNull()
+                markEntitlementInactiveLocked()
+                if (claimErr is SeatBackendException &&
+                    claimErr.code != SeatBackendErrorCode.INVITE_NOT_FOUND
+                ) {
+                    return claimErr
+                }
+                return null
+            }
+
+            applySeatStatusLocked(status)
+            return null
+        }
+
+        val fetchErr = statusResult.exceptionOrNull()
+        if (fetchErr is SeatBackendException &&
+            (fetchErr.code == SeatBackendErrorCode.NETWORK_ERROR ||
+                fetchErr.code == SeatBackendErrorCode.SERVER_ERROR)
+        ) {
+            // Preserve cached seat entitlement across transient backend network errors.
+            _entitlementState.update { current ->
+                current.copy(isCachedOfflineEntitlement = current.tier == ProfilePlanTier.FAMILY)
+            }
+            return if (isExplicitRestore) fetchErr else null
+        }
+
+        markEntitlementInactiveLocked()
+        return if (isExplicitRestore && fetchErr is SeatBackendException && fetchErr.code in AUTHORITATIVE_DENIAL_CODES) {
+            fetchErr
+        } else {
+            null
+        }
+    }
+
+    private fun applySeatStatusLocked(seatStatus: FamilySeatStatus) {
+        if (seatStatus.hasBoardSharingEntitlement) {
+            val subState = when (seatStatus.subscriptionStatus) {
+                BackendSubscriptionStatus.CANCELED_PENDING_EXPIRY ->
+                    SubscriptionBillingState.CANCELED_PENDING_EXPIRY
+                else -> SubscriptionBillingState.ACTIVE
+            }
+            val resolvedRole = if (seatStatus.role == CaregiverSeatRole.NONE) {
+                CaregiverSeatRole.OWNER
+            } else {
+                seatStatus.role
+            }
+            cache.writeVerified(
+                CachedFamilyEntitlement(
+                    tier = ProfilePlanTier.FAMILY,
+                    subscriptionState = subState,
+                    isAutoRenewing = seatStatus.isAutoRenewing,
+                    productId = productId,
+                    lastVerifiedEpochMs = nowEpochMsProvider(),
+                    caregiverSeatRole = resolvedRole,
+                    isServerVerified = true,
+                ),
+            )
+            _entitlementState.update { current ->
+                current.copy(
+                    tier = ProfilePlanTier.FAMILY,
+                    subscriptionState = subState,
+                    isAutoRenewing = seatStatus.isAutoRenewing,
+                    hasPendingPurchase = false,
+                    isCachedOfflineEntitlement = false,
+                    lastBillingFeedback = BillingFeedback.NONE,
+                    caregiverSeatRole = resolvedRole,
+                    isServerVerified = true,
+                )
+            }
+        } else {
+            val hadPreviousFamilyEntitlement =
+                _entitlementState.value.tier == ProfilePlanTier.FAMILY ||
+                    cache.read().tier == ProfilePlanTier.FAMILY
+            val subState = when (seatStatus.subscriptionStatus) {
+                BackendSubscriptionStatus.EXPIRED,
+                BackendSubscriptionStatus.REFUNDED,
+                BackendSubscriptionStatus.REVOKED,
+                -> SubscriptionBillingState.EXPIRED
+
+                else -> if (hadPreviousFamilyEntitlement) {
+                    SubscriptionBillingState.EXPIRED
+                } else {
+                    SubscriptionBillingState.NONE
+                }
+            }
+            cache.writeVerified(
+                CachedFamilyEntitlement(
+                    tier = ProfilePlanTier.FREE,
+                    subscriptionState = subState,
+                    isAutoRenewing = false,
+                    productId = productId,
+                    lastVerifiedEpochMs = nowEpochMsProvider(),
+                    caregiverSeatRole = CaregiverSeatRole.NONE,
+                    isServerVerified = true,
+                ),
+            )
+            _entitlementState.update { current ->
+                current.copy(
+                    tier = ProfilePlanTier.FREE,
+                    subscriptionState = subState,
+                    isAutoRenewing = false,
+                    hasPendingPurchase = false,
+                    isCachedOfflineEntitlement = false,
+                    caregiverSeatRole = CaregiverSeatRole.NONE,
+                    isServerVerified = true,
+                )
+            }
+        }
+    }
+
+    private fun markEntitlementInactiveLocked() {
         val hadPreviousFamilyEntitlement =
             _entitlementState.value.tier == ProfilePlanTier.FAMILY ||
                 cache.read().tier == ProfilePlanTier.FAMILY
@@ -444,6 +730,8 @@ class PlayBillingFamilyEntitlementProvider(
                 isAutoRenewing = false,
                 productId = productId,
                 lastVerifiedEpochMs = nowEpochMsProvider(),
+                caregiverSeatRole = CaregiverSeatRole.NONE,
+                isServerVerified = false,
             ),
         )
 
@@ -454,7 +742,24 @@ class PlayBillingFamilyEntitlementProvider(
                 isAutoRenewing = false,
                 hasPendingPurchase = false,
                 isCachedOfflineEntitlement = false,
+                caregiverSeatRole = CaregiverSeatRole.NONE,
+                isServerVerified = false,
             )
+        }
+    }
+
+    private fun mapSeatErrorFeedback(error: Throwable): BillingFeedback {
+        if (error !is SeatBackendException) return BillingFeedback.TEMPORARY_ERROR
+        return when (error.code) {
+            SeatBackendErrorCode.SEAT_LIMIT_REACHED,
+            SeatBackendErrorCode.PURCHASE_ALREADY_LINKED_TO_OTHER_OWNER,
+            SeatBackendErrorCode.NOT_SUBSCRIPTION_OWNER,
+            SeatBackendErrorCode.PURCHASE_INVALID,
+            SeatBackendErrorCode.SUBSCRIPTION_INACTIVE,
+            SeatBackendErrorCode.UNAUTHORIZED,
+            -> BillingFeedback.USER_INELIGIBLE
+
+            else -> BillingFeedback.TEMPORARY_ERROR
         }
     }
 
@@ -537,5 +842,12 @@ class PlayBillingFamilyEntitlementProvider(
 
     private companion object {
         const val TAG = "PlayBillingEntitlement"
+        val AUTHORITATIVE_DENIAL_CODES = setOf(
+            SeatBackendErrorCode.PURCHASE_INVALID,
+            SeatBackendErrorCode.SUBSCRIPTION_INACTIVE,
+            SeatBackendErrorCode.SEAT_LIMIT_REACHED,
+            SeatBackendErrorCode.PURCHASE_ALREADY_LINKED_TO_OTHER_OWNER,
+            SeatBackendErrorCode.UNAUTHORIZED,
+        )
     }
 }

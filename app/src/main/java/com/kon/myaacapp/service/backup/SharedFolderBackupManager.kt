@@ -9,6 +9,9 @@ import com.kon.myaacapp.R
 import com.kon.myaacapp.core.locale.LocaleHelper
 import com.kon.myaacapp.data.repository.SettingsRepository
 import com.kon.myaacapp.domain.entitlement.FamilyEntitlementProvider
+import com.kon.myaacapp.domain.role.AppActorRole
+import com.kon.myaacapp.domain.role.RoleAccessDeniedException
+import com.kon.myaacapp.domain.role.RoleSessionManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +85,7 @@ class SharedFolderBackupManager(
     private val familyEntitlementProvider: FamilyEntitlementProvider,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val uriParser: (String) -> Uri = { Uri.parse(it) },
+    private val roleSessionManager: RoleSessionManager? = null,
 ) {
     companion object {
         private const val TAG = "SharedFolderBackupMgr"
@@ -211,6 +215,15 @@ class SharedFolderBackupManager(
     }
 
     suspend fun onFolderSelectedSuspend(treeUri: Uri): Result<String> = withContext(ioDispatcher) {
+        if (roleSessionManager?.isChild == true) {
+            return@withContext Result.failure(
+                RoleAccessDeniedException(
+                    requiredRole = AppActorRole.CAREGIVER,
+                    actualRole = AppActorRole.CHILD,
+                    operation = "sharedFolderSetup",
+                ),
+            )
+        }
         if (!canUseSharedFolder) {
             return@withContext Result.failure(IllegalStateException("Family entitlement required"))
         }
@@ -274,6 +287,7 @@ class SharedFolderBackupManager(
     }
 
     fun clearSelectedFolder() {
+        if (roleSessionManager?.isChild == true) return
         if (!canUseSharedFolder) return
         _state.update {
             it.copy(
@@ -306,6 +320,15 @@ class SharedFolderBackupManager(
     }
 
     suspend fun backUpToSharedFolder(): Result<AutomaticBackupRunResult> = withContext(ioDispatcher) {
+        if (roleSessionManager?.isChild == true) {
+            return@withContext Result.failure(
+                RoleAccessDeniedException(
+                    requiredRole = AppActorRole.CAREGIVER,
+                    actualRole = AppActorRole.CHILD,
+                    operation = "backUpToSharedFolder",
+                ),
+            )
+        }
         if (!canUseSharedFolder) {
             return@withContext Result.failure(IllegalStateException("Family entitlement required"))
         }
@@ -655,6 +678,10 @@ class SharedFolderBackupManager(
     }
 
     suspend fun restoreDownloadedSnapshot(): Boolean = withContext(ioDispatcher) {
+        if (roleSessionManager?.isChild == true) {
+            Log.w(TAG, "Blocked full shared-folder restore while in CHILD role")
+            return@withContext false
+        }
         if (!canUseSharedFolder) return@withContext false
         val snapshot = _state.value.downloadedSnapshot
         if (snapshot == null || !snapshot.file.exists()) {

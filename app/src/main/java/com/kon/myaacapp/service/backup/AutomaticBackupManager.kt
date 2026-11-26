@@ -15,15 +15,22 @@ import com.kon.myaacapp.core.locale.LocaleHelper
 import com.kon.myaacapp.data.repository.AACRepository
 import com.kon.myaacapp.data.repository.ProfileRepository
 import com.kon.myaacapp.data.repository.SettingsRepository
+import com.kon.myaacapp.domain.entitlement.FamilyEntitlementProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -36,6 +43,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 data class AutomaticBackupSnapshot(
     val file: File,
@@ -80,11 +88,16 @@ open class AutomaticBackupManager(
     private val aacRepository: AACRepository,
     private val settingsRepository: SettingsRepository,
     private val scope: CoroutineScope,
+    private val familyEntitlementProvider: FamilyEntitlementProvider? = null,
+    private val editDebounceMs: Long = DEFAULT_EDIT_DEBOUNCE_MS,
+    startupReadyInitially: Boolean = true,
 ) {
     companion object {
         private const val TAG = "AutoBackupManager"
         const val PERIODIC_WORK_NAME = "myaac_automatic_backup_daily"
         const val ONE_TIME_WORK_NAME = "myaac_automatic_backup_one_time"
+        const val PENDING_EDIT_WORK_NAME = "myaac_automatic_backup_pending_edit"
+        const val DEFAULT_EDIT_DEBOUNCE_MS = 2_000L
         const val MAX_SNAPSHOTS_TO_KEEP = 3
         const val BACKUP_DIR_NAME = "automatic_backups"
         const val SNAPSHOT_PREFIX = "auto_backup_"
@@ -93,6 +106,11 @@ open class AutomaticBackupManager(
     }
 
     private val operationMutex = Mutex()
+    private val debounceLock = Any()
+    private var debounceJob: Job? = null
+    private val changeSequence = AtomicLong(0L)
+    private val isStartupReady = MutableStateFlow(startupReadyInitially)
+
     private val backupDir: File
         get() = File(context.filesDir, BACKUP_DIR_NAME)
 
@@ -109,20 +127,52 @@ open class AutomaticBackupManager(
         snapshotCreatedListeners.add(listener)
     }
 
-    private val _state = MutableStateFlow(AutomaticBackupState())
+    private val _state = MutableStateFlow(
+        AutomaticBackupState(
+            isEnabled = familyEntitlementProvider?.currentEntitlement()?.hasFamilyEntitlement == true,
+        ),
+    )
     val state: StateFlow<AutomaticBackupState> = _state.asStateFlow()
+    val canUseAutomaticBackups: Boolean
+        get() = familyEntitlementProvider?.currentEntitlement()?.hasFamilyEntitlement == true
 
     init {
         scope.launch(Dispatchers.IO) {
             operationMutex.withLock {
                 refreshSnapshotsListLocked()
             }
-            settingsRepository.automaticBackupsEnabledFlow.collect { enabled ->
-                _state.update { it.copy(isEnabled = enabled) }
-                if (BuildConfig.DEBUG && enabled) {
+        }
+
+        scope.launch(Dispatchers.IO) {
+            val familyAccess = familyEntitlementProvider?.entitlementState
+                ?.map { it.hasFamilyEntitlement }
+                ?.distinctUntilChanged() ?: return@launch
+            familyAccess.collect { familyActive ->
+                _state.update { it.copy(isEnabled = familyActive) }
+                if (familyActive) {
                     schedulePeriodicWork()
                 } else {
+                    synchronized(debounceLock) {
+                        debounceJob?.cancel()
+                        debounceJob = null
+                    }
                     cancelPeriodicWork()
+                    cancelPendingEditWork()
+                }
+            }
+        }
+
+        scope.launch(Dispatchers.IO) {
+            val familyAccess = familyEntitlementProvider?.entitlementState
+                ?.map { it.hasFamilyEntitlement }
+                ?.distinctUntilChanged() ?: flowOf(false)
+            combine(isStartupReady, familyAccess) { ready, familyActive ->
+                ready && familyActive
+            }.distinctUntilChanged().collect { canFlushPending ->
+                if (canFlushPending && settingsRepository.automaticBackupPendingFlow.first()) {
+                    scope.launch(Dispatchers.IO) {
+                        flushPendingBackupIfEligible()
+                    }
                 }
             }
         }
@@ -139,20 +189,57 @@ open class AutomaticBackupManager(
         }
     }
 
+    fun markStartupReady() {
+        isStartupReady.value = true
+    }
+
     fun isOperationRunning(): Boolean {
         return operationMutex.isLocked || _state.value.isBackingUp || _state.value.isRestoring
     }
 
-    fun setAutomaticBackupsEnabled(enabled: Boolean) {
+    /**
+     * Records a successful profile or board content edit, persisting a crash-safe pending flag
+     * immediately and grouping rapid edits into a single local recovery snapshot.
+     */
+    suspend fun onContentChanged() {
+        if (_state.value.isRestoring || !canUseAutomaticBackups) {
+            return
+        }
+        changeSequence.incrementAndGet()
+        withContext(NonCancellable + Dispatchers.IO) {
+            settingsRepository.updateAutomaticBackupPending(true)
+        }
+        schedulePendingEditWork()
+        scheduleDebouncedFlush()
+    }
+
+    fun notifyContentChanged() {
         scope.launch(Dispatchers.IO) {
-            settingsRepository.updateAutomaticBackupsEnabled(enabled)
-            if (BuildConfig.DEBUG && enabled) {
-                schedulePeriodicWork()
-            } else {
-                cancelPeriodicWork()
+            onContentChanged()
+        }
+    }
+
+    private fun scheduleDebouncedFlush() {
+        synchronized(debounceLock) {
+            debounceJob?.cancel()
+            debounceJob = scope.launch(Dispatchers.IO) {
+                delay(editDebounceMs)
+                flushPendingBackupIfEligible()
             }
         }
     }
+
+    private suspend fun flushPendingBackupIfEligible() {
+        if (!isStartupReady.value || !canUseAutomaticBackups || _state.value.isRestoring) {
+            return
+        }
+        if (!settingsRepository.automaticBackupPendingFlow.first()) {
+            return
+        }
+        runBackup(simulateFailure = false)
+    }
+
+    suspend fun shouldRunScheduledBackup(): Boolean = canUseAutomaticBackups
 
     open suspend fun runBackup(simulateFailure: Boolean = false): Result<AutomaticBackupRunResult> =
         withContext(Dispatchers.IO) {
@@ -177,6 +264,7 @@ open class AutomaticBackupManager(
             }
 
             try {
+                val seqAtStart = changeSequence.get()
                 _state.update {
                     it.copy(
                         isBackingUp = true,
@@ -227,6 +315,7 @@ open class AutomaticBackupManager(
                         tempFile.delete()
                         val checkedAtMs = System.currentTimeMillis()
                         settingsRepository.updateAutomaticBackupLastCheckedEpochMs(checkedAtMs)
+                        completePendingFlagAfterSuccessfulPass(seqAtStart)
                         val noChangesMessage = resolveLocalizedString(R.string.auto_backup_no_changes)
 
                         _state.update {
@@ -265,6 +354,7 @@ open class AutomaticBackupManager(
                     val updatedSnapshots = readSnapshotsFromDisk()
                     val checkedAtMs = System.currentTimeMillis()
                     settingsRepository.updateAutomaticBackupLastCheckedEpochMs(checkedAtMs)
+                    completePendingFlagAfterSuccessfulPass(seqAtStart)
                     val successMessage = resolveLocalizedString(R.string.auto_backup_completed)
 
                     _state.update {
@@ -402,8 +492,7 @@ open class AutomaticBackupManager(
             }
         }
 
-    fun schedulePeriodicWork() {
-        if (!BuildConfig.DEBUG) return
+    private fun schedulePeriodicWork() {
         runCatching {
             val constraints = Constraints.Builder()
                 .setRequiresBatteryNotLow(true)
@@ -425,7 +514,36 @@ open class AutomaticBackupManager(
         }
     }
 
-    fun cancelPeriodicWork() {
+    private suspend fun completePendingFlagAfterSuccessfulPass(seqAtStart: Long) {
+        if (changeSequence.get() == seqAtStart) {
+            settingsRepository.updateAutomaticBackupPending(false)
+            cancelPendingEditWork()
+        } else if (canUseAutomaticBackups) {
+            scheduleDebouncedFlush()
+        }
+    }
+
+    private fun schedulePendingEditWork() {
+        runCatching {
+            val delayMs = maxOf(editDebounceMs * 2L, 5_000L)
+            val request = OneTimeWorkRequestBuilder<AutomaticBackupWorker>()
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                PENDING_EDIT_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
+        }
+    }
+
+    private fun cancelPendingEditWork() {
+        runCatching {
+            WorkManager.getInstance(context).cancelUniqueWork(PENDING_EDIT_WORK_NAME)
+        }
+    }
+
+    private fun cancelPeriodicWork() {
         runCatching {
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK_NAME)
             Log.d(TAG, "Canceled daily WorkManager periodic backup")
@@ -433,7 +551,7 @@ open class AutomaticBackupManager(
     }
 
     fun triggerOneTimeWorkNow() {
-        if (!BuildConfig.DEBUG) return
+        if (!BuildConfig.DEBUG || !canUseAutomaticBackups) return
         val request = OneTimeWorkRequestBuilder<AutomaticBackupWorker>()
             .build()
 

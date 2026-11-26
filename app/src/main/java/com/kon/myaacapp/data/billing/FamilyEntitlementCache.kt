@@ -2,6 +2,7 @@ package com.kon.myaacapp.data.billing
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.kon.myaacapp.domain.entitlement.CaregiverSeatRole
 import com.kon.myaacapp.domain.entitlement.ProfilePlanTier
 import com.kon.myaacapp.domain.entitlement.SubscriptionBillingState
 
@@ -11,6 +12,8 @@ data class CachedFamilyEntitlement(
     val isAutoRenewing: Boolean = false,
     val productId: String? = null,
     val lastVerifiedEpochMs: Long = 0L,
+    val caregiverSeatRole: CaregiverSeatRole = CaregiverSeatRole.NONE,
+    val isServerVerified: Boolean = false,
 )
 
 interface FamilyEntitlementCache {
@@ -42,6 +45,10 @@ class SharedPrefsFamilyEntitlementCache(
         val subscriptionState = runCatching {
             SubscriptionBillingState.valueOf(subStateName ?: SubscriptionBillingState.UNKNOWN.name)
         }.getOrDefault(SubscriptionBillingState.UNKNOWN)
+        val seatRoleName = prefs.getString(KEY_SEAT_ROLE, CaregiverSeatRole.NONE.name)
+        val seatRole = runCatching {
+            CaregiverSeatRole.valueOf(seatRoleName ?: CaregiverSeatRole.NONE.name)
+        }.getOrDefault(CaregiverSeatRole.NONE)
 
         return CachedFamilyEntitlement(
             tier = tier,
@@ -49,6 +56,8 @@ class SharedPrefsFamilyEntitlementCache(
             isAutoRenewing = prefs.getBoolean(KEY_AUTO_RENEWING, false),
             productId = prefs.getString(KEY_PRODUCT_ID, null),
             lastVerifiedEpochMs = prefs.getLong(KEY_LAST_VERIFIED_MS, 0L),
+            caregiverSeatRole = seatRole,
+            isServerVerified = prefs.getBoolean(KEY_IS_SERVER_VERIFIED, false),
         )
     }
 
@@ -59,6 +68,8 @@ class SharedPrefsFamilyEntitlementCache(
             .putBoolean(KEY_AUTO_RENEWING, record.isAutoRenewing)
             .putString(KEY_PRODUCT_ID, record.productId)
             .putLong(KEY_LAST_VERIFIED_MS, record.lastVerifiedEpochMs)
+            .putString(KEY_SEAT_ROLE, record.caregiverSeatRole.name)
+            .putBoolean(KEY_IS_SERVER_VERIFIED, record.isServerVerified)
             .apply()
     }
 
@@ -69,5 +80,7 @@ class SharedPrefsFamilyEntitlementCache(
         const val KEY_AUTO_RENEWING = "is_auto_renewing"
         const val KEY_PRODUCT_ID = "product_id"
         const val KEY_LAST_VERIFIED_MS = "last_verified_ms"
+        const val KEY_SEAT_ROLE = "caregiver_seat_role"
+        const val KEY_IS_SERVER_VERIFIED = "is_server_verified"
     }
 }

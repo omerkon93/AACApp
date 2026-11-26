@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Folder
@@ -41,9 +43,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -62,12 +66,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -199,6 +205,18 @@ fun MainCommunicationScreen(
 
         boardLayoutDirection = boardLayoutDir,
         interfaceLayoutDirection = interfaceLayoutDir,
+        isBoardUpdateAvailable = state.isBoardUpdateAvailable,
+        isBoardUpdateDownloading = state.isBoardUpdateDownloading,
+        boardUpdateStatusMessage = state.boardUpdateStatusMessage,
+        boardUpdateErrorMessage = state.boardUpdateErrorMessage,
+        onRefreshBoardUpdates = if (state.canRefreshBoardUpdates) {
+            { onAction(CommunicationAction.RefreshBoardUpdatesClicked) }
+        } else {
+            null
+        },
+        onGetLatestBoardClick = {
+            onAction(CommunicationAction.GetLatestBoardClicked)
+        },
     )
 }
 
@@ -229,6 +247,12 @@ fun MainCommunicationScreenContent(
     homeInActionBar: Boolean,
     boardLayoutDirection: LayoutDirection = LocalLayoutDirection.current,
     interfaceLayoutDirection: LayoutDirection = LocalLayoutDirection.current,
+    isBoardUpdateAvailable: Boolean = false,
+    isBoardUpdateDownloading: Boolean = false,
+    boardUpdateStatusMessage: String? = null,
+    boardUpdateErrorMessage: String? = null,
+    onGetLatestBoardClick: () -> Unit = {},
+    onRefreshBoardUpdates: (() -> Unit)? = null,
 ) {
     var showPinDialog by remember { mutableStateOf(false) }
 
@@ -262,6 +286,7 @@ fun MainCommunicationScreenContent(
                     sentence = sentence,
                     userGender = userGender,
                     onSettingsClick = { showPinDialog = true },
+                    onRefreshBoardUpdates = onRefreshBoardUpdates,
                     imageScale = barTileImageScale,
                     titleScale = barTileTitleScale,
                     modifier = Modifier
@@ -276,6 +301,7 @@ fun MainCommunicationScreenContent(
                 onBackspace = onBackspace,
                 onBack = onBackClick,
                 onSettingsClick = { showPinDialog = true },
+                onRefreshBoardUpdates = onRefreshBoardUpdates,
                 onHomeClick = onHomeClick,
                 showSettingsFallback = !showSentenceBar,
                 canGoBack = currentParentId != null,
@@ -289,6 +315,23 @@ fun MainCommunicationScreenContent(
                     .fillMaxWidth()
                     .padding(bottom = 8.dp)
             )
+
+            if (isBoardUpdateAvailable || isBoardUpdateDownloading || !boardUpdateErrorMessage.isNullOrBlank()) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides interfaceLayoutDirection,
+                ) {
+                    ChildBoardSyncBar(
+                        isUpdateAvailable = isBoardUpdateAvailable,
+                        isDownloading = isBoardUpdateDownloading,
+                        statusMessage = boardUpdateStatusMessage,
+                        errorMessage = boardUpdateErrorMessage,
+                        onGetLatestBoardClick = onGetLatestBoardClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
+                    )
+                }
+            }
 
             val orientation = LocalConfiguration.current.orientation
 
@@ -380,6 +423,91 @@ fun MainCommunicationScreenContent(
 }
 
 @Composable
+private fun ChildBoardSyncBar(
+    isUpdateAvailable: Boolean,
+    isDownloading: Boolean,
+    statusMessage: String?,
+    errorMessage: String?,
+    onGetLatestBoardClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isUpdateAvailable) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant
+            },
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+            ) {
+                val feedbackText = when {
+                    !errorMessage.isNullOrBlank() -> errorMessage
+                    !statusMessage.isNullOrBlank() -> statusMessage
+                    isUpdateAvailable -> stringResource(R.string.child_board_update_available)
+                    else -> null
+                }
+                if (feedbackText != null) {
+                    Text(
+                        text = feedbackText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = if (isUpdateAvailable) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (!errorMessage.isNullOrBlank()) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (isDownloading) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .padding(end = 4.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
+
+            if (isUpdateAvailable && !isDownloading) {
+                OutlinedButton(
+                    onClick = onGetLatestBoardClick,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CloudDownload,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.child_board_get_latest_button),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun BottomHomeBar(
     onHomeClick: () -> Unit,
     scale: Float,
@@ -419,6 +547,7 @@ fun SentenceBar(
     sentence: List<CombinedTile>,
     userGender: Gender,
     onSettingsClick: () -> Unit,
+    onRefreshBoardUpdates: (() -> Unit)?,
     imageScale: Float,
     titleScale: Float,
     modifier: Modifier = Modifier
@@ -429,7 +558,8 @@ fun SentenceBar(
 
     val settingsButtonModifier = Modifier
         .size(48.dp)
-        .background(MaterialTheme.colorScheme.surface, CircleShape)
+        .clip(CircleShape)
+        .background(MaterialTheme.colorScheme.surface)
 
     val tileModifier = remember(imageScale) { Modifier.size((86 * imageScale).dp) }
 
@@ -520,16 +650,13 @@ fun SentenceBar(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        IconButton(
-            onClick = onSettingsClick,
-            modifier = settingsButtonModifier
-        ) {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = "Admin Settings",
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        BoardSettingsButton(
+            onSettingsClick = onSettingsClick,
+            onRefreshBoardUpdates = onRefreshBoardUpdates,
+            iconSize = 24.dp,
+            iconTint = MaterialTheme.colorScheme.onSurface,
+            modifier = settingsButtonModifier,
+        )
     }
 }
 
@@ -540,6 +667,7 @@ fun ActionBar(
     onBackspace: () -> Unit,
     onBack: () -> Unit,
     onSettingsClick: () -> Unit,
+    onRefreshBoardUpdates: (() -> Unit)?,
     onHomeClick: () -> Unit,
     showSettingsFallback: Boolean,
     canGoBack: Boolean,
@@ -617,16 +745,48 @@ fun ActionBar(
         }
 
         if (showSettingsFallback) {
-            ActionButton(
-                icon = Icons.Default.Settings,
-                backgroundColor = Color(0xFF454950),
+            BoardSettingsButton(
+                onSettingsClick = onSettingsClick,
+                onRefreshBoardUpdates = onRefreshBoardUpdates,
+                iconSize = (32 * scale).dp,
                 iconTint = Color.White,
-                onClick = onSettingsClick,
-                enabled = true,
-                scale = scale,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .height((64 * scale).dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF454950)),
             )
         }
+    }
+}
+
+@Composable
+private fun BoardSettingsButton(
+    onSettingsClick: () -> Unit,
+    onRefreshBoardUpdates: (() -> Unit)?,
+    iconSize: Dp,
+    iconTint: Color,
+    modifier: Modifier,
+) {
+    val settingsLabel = stringResource(R.string.board_settings_open_caregiver)
+    val refreshLabel = stringResource(R.string.board_settings_refresh_updates)
+
+    Box(
+        modifier = modifier.combinedClickable(
+            role = Role.Button,
+            onClickLabel = if (onRefreshBoardUpdates != null) refreshLabel else settingsLabel,
+            onClick = onRefreshBoardUpdates ?: onSettingsClick,
+            onLongClickLabel = settingsLabel,
+            onLongClick = onSettingsClick.takeIf { onRefreshBoardUpdates != null },
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Default.Settings,
+            contentDescription = settingsLabel,
+            tint = iconTint,
+            modifier = Modifier.size(iconSize),
+        )
     }
 }
 

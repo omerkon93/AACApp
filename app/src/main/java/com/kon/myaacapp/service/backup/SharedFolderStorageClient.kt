@@ -25,7 +25,11 @@ class SharedFolderAccessRevokedException(
 
 interface SharedFolderStorageClient {
     suspend fun takePersistableFolderPermission(treeUri: Uri): Result<String>
+    suspend fun takePersistableFolderPermission(treeUri: Uri, writeRequired: Boolean): Result<String> =
+        takePersistableFolderPermission(treeUri)
     suspend fun hasPersistedPermission(treeUri: Uri): Boolean
+    suspend fun hasPersistedPermission(treeUri: Uri, writeRequired: Boolean): Boolean =
+        hasPersistedPermission(treeUri)
     suspend fun getFolderDisplayName(treeUri: Uri): Result<String>
     suspend fun refreshFolder(treeUri: Uri): Boolean
     suspend fun listFiles(treeUri: Uri): Result<List<SharedFolderEntry>>
@@ -62,20 +66,49 @@ class SafSharedFolderStorageClient(
 
     private val resolver get() = context.contentResolver
 
-    override suspend fun takePersistableFolderPermission(treeUri: Uri): Result<String> = runCatching {
-        val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    override suspend fun takePersistableFolderPermission(treeUri: Uri): Result<String> =
+        takePersistableFolderPermission(treeUri, writeRequired = true)
+
+    override suspend fun takePersistableFolderPermission(
+        treeUri: Uri,
+        writeRequired: Boolean,
+    ): Result<String> = runCatching {
+        val hadPriorWrite = resolver.persistedUriPermissions.any { perm ->
+            perm.uri == treeUri && perm.isWritePermission
+        }
+        val takeFlags = if (writeRequired) {
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        } else {
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+        }
         try {
             resolver.takePersistableUriPermission(treeUri, takeFlags)
+            if (!writeRequired && !hadPriorWrite) {
+                runCatching {
+                    resolver.releasePersistableUriPermission(
+                        treeUri,
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
+                }
+            }
         } catch (se: SecurityException) {
             throw SharedFolderAccessRevokedException("Failed to persist folder permission for $treeUri", se)
         }
         getFolderDisplayName(treeUri).getOrElse { treeUri.lastPathSegment ?: treeUri.toString() }
     }
 
-    override suspend fun hasPersistedPermission(treeUri: Uri): Boolean {
+    override suspend fun hasPersistedPermission(treeUri: Uri): Boolean =
+        hasPersistedPermission(treeUri, writeRequired = true)
+
+    override suspend fun hasPersistedPermission(
+        treeUri: Uri,
+        writeRequired: Boolean,
+    ): Boolean {
         val persisted = resolver.persistedUriPermissions
         return persisted.any { perm ->
-            perm.uri == treeUri && perm.isReadPermission && perm.isWritePermission
+            perm.uri == treeUri &&
+                perm.isReadPermission &&
+                (!writeRequired || perm.isWritePermission)
         }
     }
 

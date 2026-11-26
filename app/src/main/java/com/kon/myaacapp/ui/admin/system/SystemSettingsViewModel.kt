@@ -14,9 +14,16 @@ import com.kon.myaacapp.core.locale.LocaleHelper
 import com.kon.myaacapp.data.repository.AACRepository
 import com.kon.myaacapp.data.repository.ProfileRepository
 import com.kon.myaacapp.data.repository.SettingsRepository
+import com.kon.myaacapp.domain.model.UserProfile
+import com.kon.myaacapp.domain.role.RoleSessionManager
 import com.kon.myaacapp.domain.service.BackupManager
 import com.kon.myaacapp.domain.service.Gender
 import com.kon.myaacapp.service.backup.BackupService
+import com.kon.myaacapp.service.backup.BoardSharingManager
+import com.kon.myaacapp.service.backup.CaregiverBoardSharingState
+import com.kon.myaacapp.service.backup.ChildBoardUiState
+import com.kon.myaacapp.service.seat.CaregiverSeatManager
+import com.kon.myaacapp.service.seat.CaregiverSeatUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,6 +58,14 @@ private data class BackupAndCloudCombinedState(
     val entitlement: FamilyEntitlementState,
 )
 
+private data class BoardSharingAndSeatsCombinedState(
+    val profiles: List<UserProfile>,
+    val activeProfile: UserProfile?,
+    val caregiverSharing: CaregiverBoardSharingState,
+    val childBoard: ChildBoardUiState,
+    val seatState: CaregiverSeatUiState,
+)
+
 class SystemSettingsViewModel(
     application: Application,
     private val settingsRepository: SettingsRepository,
@@ -67,6 +82,11 @@ class SystemSettingsViewModel(
         (application as? MyApplication)?.appContainer?.googleDriveBackupManager,
     private val sharedFolderBackupManager: SharedFolderBackupManager? =
         (application as? MyApplication)?.appContainer?.sharedFolderBackupManager,
+    private val boardSharingManager: BoardSharingManager? =
+        (application as? MyApplication)?.appContainer?.boardSharingManager,
+    private val caregiverSeatManager: CaregiverSeatManager? =
+        (application as? MyApplication)?.appContainer?.caregiverSeatManager,
+    private val roleSessionManager: RoleSessionManager? = null,
 ) : AndroidViewModel(application) {
 
     private val backupManager =
@@ -76,6 +96,10 @@ class SystemSettingsViewModel(
             repository = aacRepository,
             profileRepository = profileRepository,
             scope = viewModelScope,
+            roleSessionManager = roleSessionManager,
+            onContentImported = {
+                automaticBackupManager?.onContentChanged()
+            },
         )
 
     private val operationState =
@@ -144,12 +168,31 @@ class SystemSettingsViewModel(
             )
         }
 
+    @Suppress("UNCHECKED_CAST")
+    private val boardSharingAndSeatsStatus =
+        combine(
+            (profileRepository.profiles as Flow<List<UserProfile>>?) ?: MutableStateFlow(emptyList()),
+            (profileRepository.activeProfile as Flow<UserProfile?>?) ?: MutableStateFlow(null),
+            boardSharingManager?.caregiverState ?: MutableStateFlow(CaregiverBoardSharingState()),
+            boardSharingManager?.childState ?: MutableStateFlow(ChildBoardUiState()),
+            caregiverSeatManager?.state ?: MutableStateFlow(CaregiverSeatUiState()),
+        ) { profiles, activeProfile, caregiverSharing, childBoard, seatState ->
+            BoardSharingAndSeatsCombinedState(
+                profiles = profiles,
+                activeProfile = activeProfile,
+                caregiverSharing = caregiverSharing,
+                childBoard = childBoard,
+                seatState = seatState,
+            )
+        }
+
     val state: StateFlow<SystemSettingsState> =
         combine(
             generalSettings,
             systemOperationStatus,
             backupAndCloudStatus,
-        ) { settings, status, backupAndCloud ->
+            boardSharingAndSeatsStatus,
+        ) { settings, status, backupAndCloud, sharingAndSeats ->
             val autoBackup = backupAndCloud.autoBackup
             val driveState = backupAndCloud.driveState
             val debugFamilyOverride = backupAndCloud.debugFamilyOverride
@@ -159,6 +202,21 @@ class SystemSettingsViewModel(
             } else {
                 SharedFolderBackupState()
             }
+
+            val profileSummaries = sharingAndSeats.profiles.map { profile ->
+                ProfileSummaryItem(
+                    profileId = profile.profileId,
+                    profileName = profile.profileName,
+                )
+            }
+            val selectedPublishProfileId = status.operation.selectedPublishProfileId
+                ?.takeIf { id -> profileSummaries.any { it.profileId == id } }
+                ?: sharingAndSeats.activeProfile?.profileId
+                ?: profileSummaries.firstOrNull()?.profileId
+
+            val caregiverSharing = sharingAndSeats.caregiverSharing
+            val childBoard = sharingAndSeats.childBoard
+            val seatState = sharingAndSeats.seatState
 
             SystemSettingsState(
                 speakOnTilePress =
@@ -198,12 +256,16 @@ class SystemSettingsViewModel(
 
                 statusMessage =
                     status.backupStatus
+                        ?: caregiverSharing.statusMessage
+                        ?: seatState.statusMessage
                         ?: sharedFolderState.statusMessage
                         ?: driveState.statusMessage
                         ?: autoBackup.lastOperationMessage?.takeIf { autoBackup.isLastOperationSuccess == true },
 
                 errorMessage =
                     status.operation.errorMessage
+                        ?: caregiverSharing.errorMessage
+                        ?: seatState.errorMessage
                         ?: sharedFolderState.errorMessage
                         ?: driveState.errorMessage
                         ?: autoBackup.lastOperationMessage?.takeIf { autoBackup.isLastOperationSuccess == false },
@@ -309,6 +371,87 @@ class SystemSettingsViewModel(
 
                 sharedFolderErrorMessage =
                     sharedFolderState.errorMessage,
+
+                availableProfiles =
+                    profileSummaries,
+
+                activeProfileId =
+                    sharingAndSeats.activeProfile?.profileId,
+
+                selectedPublishProfileId =
+                    selectedPublishProfileId,
+
+                isPublishingBoard =
+                    caregiverSharing.isPublishing,
+
+                isImportingTherapistProfile =
+                    caregiverSharing.isImportingTherapistProfile,
+
+                isConfiguringChildFolder =
+                    caregiverSharing.isConfiguringChildFolder,
+
+                publishedRevisionsByProfile =
+                    caregiverSharing.publishedRevisionsByProfile,
+
+                publishedBoardsByProfile =
+                    caregiverSharing.publishedBoardsByProfile,
+
+                boardSharingStatusMessage =
+                    caregiverSharing.statusMessage,
+
+                boardSharingErrorMessage =
+                    caregiverSharing.errorMessage,
+
+                childSharedFolderUri =
+                    childBoard.folderUri,
+
+                childSharedFolderDisplayName =
+                    childBoard.folderDisplayName,
+
+                isChildSharedFolderAccessRevoked =
+                    childBoard.isAccessRevoked,
+
+                childAssignedProfileId =
+                    childBoard.assignedProfileId,
+
+                childAssignedProfileName =
+                    childBoard.assignedProfileName,
+
+                availablePublishedBoardsInChildFolder =
+                    caregiverSharing.availablePublishedBoardsInChildFolder,
+
+                caregiverAccountEmail =
+                    seatState.signedInAccount?.email,
+
+                caregiverSeatRole =
+                    if (seatState.isBackendConfigured) seatState.seatStatus.role else entitlement.caregiverSeatRole,
+
+                usedCaregiverSeats =
+                    seatState.seatStatus.usedCaregiverSeats,
+
+                maxCaregiverSeats =
+                    seatState.seatStatus.maxCaregiverSeats,
+
+                invitedCaregiverEmail =
+                    seatState.seatStatus.invitedCaregiver?.email,
+
+                invitedCaregiverStatus =
+                    seatState.seatStatus.invitedCaregiver?.status,
+
+                isSeatBackendConfigured =
+                    seatState.isBackendConfigured,
+
+                isCaregiverIdentityConfigured =
+                    seatState.isIdentityConfigured,
+
+                isCaregiverSeatBusy =
+                    seatState.isBusy,
+
+                caregiverSeatStatusMessage =
+                    seatState.statusMessage,
+
+                caregiverSeatErrorMessage =
+                    seatState.errorMessage,
             )
         }.asStateFlow(
             scope = viewModelScope,
@@ -421,29 +564,11 @@ class SystemSettingsViewModel(
                 }
             }
 
-            is SystemSettingsAction.ToggleAutoBackups -> {
-                automaticBackupManager?.setAutomaticBackupsEnabled(action.enabled)
-            }
-
-            SystemSettingsAction.RunAutoBackupNow -> {
-                viewModelScope.launch {
-                    val result = automaticBackupManager?.runBackup(simulateFailure = false)
-                    result?.onSuccess { runResult ->
-                        emitEffect(SystemSettingsEffect.ShowStatusToast(runResult.message))
-                    }?.onFailure { error ->
-                        val msg = automaticBackupManager.state.value.lastOperationMessage
-                            ?: error.message
-                            ?: "Backup failed."
-                        emitEffect(SystemSettingsEffect.ShowError(msg))
-                    }
-                }
-            }
-
             SystemSettingsAction.SimulateFailedAutoBackup -> {
-                if (!com.kon.myaacapp.BuildConfig.DEBUG) return
+                if (!com.kon.myaacapp.BuildConfig.DEBUG || automaticBackupManager?.canUseAutomaticBackups != true) return
                 viewModelScope.launch {
-                    val result = automaticBackupManager?.runBackup(simulateFailure = true)
-                    result?.onFailure { error ->
+                    val result = automaticBackupManager.runBackup(simulateFailure = true)
+                    result.onFailure { error ->
                         val msg = automaticBackupManager.state.value.lastOperationMessage
                             ?: error.message
                             ?: "Simulated backup failure"
@@ -598,22 +723,246 @@ class SystemSettingsViewModel(
                 sharedFolderBackupManager?.clearSelectedFolder()
             }
 
-            SystemSettingsAction.RestoreFromSharedFolder -> {
+            SystemSettingsAction.ImportTherapistProfileClicked -> {
+                emitEffect(SystemSettingsEffect.OpenTherapistProfileImportPicker)
+            }
+
+            is SystemSettingsAction.TherapistProfileFileSelected -> {
                 viewModelScope.launch {
-                    val snapshot = sharedFolderBackupManager?.checkForIncomingBackups()
-                    if (snapshot != null) {
-                        operationState.update { it.copy(pendingRestoreSnapshot = snapshot) }
+                    boardSharingManager?.importTherapistProfile(action.uri)
+                        ?.onSuccess { imported ->
+                            operationState.update {
+                                it.copy(selectedPublishProfileId = imported.profileId)
+                            }
+                            boardSharingManager.caregiverState.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowMessage(msg))
+                            }
+                        }
+                        ?.onFailure {
+                            boardSharingManager.caregiverState.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
+                }
+            }
+
+            is SystemSettingsAction.SelectProfileToPublish -> {
+                operationState.update {
+                    it.copy(selectedPublishProfileId = action.profileId)
+                }
+            }
+
+            SystemSettingsAction.ExportSelectedProfileClicked -> {
+                val targetId = state.value.selectedPublishProfileId ?: return
+                val targetName = state.value.availableProfiles
+                    .firstOrNull { it.profileId == targetId }
+                    ?.profileName
+                    ?.replace(Regex("[^A-Za-z0-9_\\u0590-\\u05FF-]"), "_")
+                    ?.ifBlank { targetId }
+                    ?: targetId
+                emitEffect(
+                    SystemSettingsEffect.OpenSingleProfileExportPicker(
+                        suggestedFileName = "MyAAC_Profile_${targetName}.zip",
+                    ),
+                )
+            }
+
+            is SystemSettingsAction.ExportSelectedProfileDestinationPicked -> {
+                val targetId = state.value.selectedPublishProfileId ?: return
+                viewModelScope.launch {
+                    boardSharingManager?.exportProfilePackage(targetId, action.uri)
+                        ?.onSuccess {
+                            boardSharingManager.caregiverState.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                        ?.onFailure {
+                            boardSharingManager.caregiverState.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
+                }
+            }
+
+            SystemSettingsAction.PublishSelectedBoardClicked -> {
+                val targetId = state.value.selectedPublishProfileId ?: return
+                viewModelScope.launch {
+                    boardSharingManager?.publishBoard(targetId)
+                        ?.onSuccess {
+                            boardSharingManager.caregiverState.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                        ?.onFailure {
+                            boardSharingManager.caregiverState.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
+                }
+            }
+
+            SystemSettingsAction.ConnectChildSharedFolderClicked -> {
+                val intent = boardSharingManager?.getChildReadOnlyFolderIntent() ?: return
+                emitEffect(SystemSettingsEffect.LaunchChildReadOnlyFolderPicker(intent))
+            }
+
+            is SystemSettingsAction.ChildSharedFolderSelected -> {
+                viewModelScope.launch {
+                    boardSharingManager?.onChildFolderSelected(action.treeUri)
+                        ?.onSuccess {
+                            boardSharingManager.caregiverState.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                        ?.onFailure {
+                            boardSharingManager.caregiverState.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
+                }
+            }
+
+            SystemSettingsAction.RefreshChildFolderBoardsClicked -> {
+                viewModelScope.launch {
+                    boardSharingManager?.refreshAvailablePublishedBoardsInChildFolder()
+                }
+            }
+
+            is SystemSettingsAction.AssignChildProfileSelected -> {
+                viewModelScope.launch {
+                    boardSharingManager?.assignChildProfile(
+                        profileId = action.profileId,
+                        profileName = action.profileName,
+                    )?.onSuccess {
+                        boardSharingManager.caregiverState.value.statusMessage?.let { msg ->
+                            emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                        }
                     }
                 }
             }
 
-            SystemSettingsAction.BackUpToSharedFolder -> {
+            SystemSettingsAction.ClearChildSetupClicked -> {
                 viewModelScope.launch {
-                    sharedFolderBackupManager?.backUpToSharedFolder()?.onFailure {
-                        val message = automaticBackupManager?.state?.value?.lastOperationMessage
-                            ?: getLocalizedString(R.string.auto_backup_failed)
-                        emitEffect(SystemSettingsEffect.ShowError(message))
+                    boardSharingManager?.clearChildSetup()
+                        ?.onSuccess {
+                            boardSharingManager.caregiverState.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                }
+            }
+
+            SystemSettingsAction.SignInCaregiverAccountClicked -> {
+                val intent = caregiverSeatManager?.getSignInIntent()
+                if (intent != null) {
+                    emitEffect(SystemSettingsEffect.LaunchCaregiverAccountSignIn(intent))
+                } else {
+                    viewModelScope.launch {
+                        val msg = getLocalizedString(R.string.caregiver_seat_identity_not_configured)
+                        showError(msg)
                     }
+                }
+            }
+
+            is SystemSettingsAction.CaregiverAccountSignInResultReceived -> {
+                viewModelScope.launch {
+                    caregiverSeatManager?.handleSignInResult(action.intent)
+                        ?.onSuccess {
+                            caregiverSeatManager.state.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                        ?.onFailure {
+                            caregiverSeatManager.state.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
+                }
+            }
+
+            SystemSettingsAction.SignOutCaregiverAccountClicked -> {
+                viewModelScope.launch {
+                    caregiverSeatManager?.signOut()
+                        ?.onSuccess {
+                            caregiverSeatManager.state.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                }
+            }
+
+            SystemSettingsAction.RestoreAndLinkCaregiverPurchaseClicked -> {
+                viewModelScope.launch {
+                    caregiverSeatManager?.restoreAndLinkPurchase()
+                        ?.onSuccess {
+                            caregiverSeatManager.state.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                        ?.onFailure {
+                            caregiverSeatManager.state.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
+                }
+            }
+
+            SystemSettingsAction.RefreshCaregiverSeatsClicked -> {
+                viewModelScope.launch {
+                    caregiverSeatManager?.refreshSeatStatus()
+                        ?.onFailure {
+                            caregiverSeatManager.state.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
+                }
+            }
+
+            is SystemSettingsAction.InviteSecondCaregiverClicked -> {
+                viewModelScope.launch {
+                    caregiverSeatManager?.inviteSecondCaregiver(action.email)
+                        ?.onSuccess {
+                            caregiverSeatManager.state.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                        ?.onFailure {
+                            caregiverSeatManager.state.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
+                }
+            }
+
+            is SystemSettingsAction.ReplaceSecondCaregiverClicked -> {
+                viewModelScope.launch {
+                    caregiverSeatManager?.replaceSecondCaregiver(action.email)
+                        ?.onSuccess {
+                            caregiverSeatManager.state.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                        ?.onFailure {
+                            caregiverSeatManager.state.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
+                }
+            }
+
+            SystemSettingsAction.RemoveSecondCaregiverClicked -> {
+                viewModelScope.launch {
+                    caregiverSeatManager?.removeSecondCaregiver()
+                        ?.onSuccess {
+                            caregiverSeatManager.state.value.statusMessage?.let { msg ->
+                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                        }
+                        ?.onFailure {
+                            caregiverSeatManager.state.value.errorMessage?.let { err ->
+                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            }
+                        }
                 }
             }
 
@@ -1014,6 +1363,7 @@ private data class SystemSettingsOperationState(
     val isResetting: Boolean = false,
     val pendingLanguageRetryCode: String? = null,
     val pendingRestoreSnapshot: AutomaticBackupSnapshot? = null,
+    val selectedPublishProfileId: String? = null,
     val errorMessage: String? = null,
 )
 

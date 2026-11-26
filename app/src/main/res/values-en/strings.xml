@@ -19,6 +19,8 @@
 
     <!-- Authentication & Admin Modes -->
     <string name="admin_access">Admin Access</string>
+    <string name="board_settings_open_caregiver">Caregiver settings</string>
+    <string name="board_settings_refresh_updates">Check for board updates</string>
     <string name="enter_admin_password">Enter Admin Password</string>
     <string name="password">Password</string>
     <string name="default_password_hint">Default password: 1234</string>
@@ -43,7 +45,7 @@
     <string name="grammatical_gender">Grammatical Gender</string>
     <string name="male">Male</string>
     <string name="female">Female</string>
-    <string name="backup_and_restore">Save and load profiles</string>
+    <string name="backup_and_restore">Manual profile backup files</string>
     <string name="backup_failed">Couldn’t save profiles</string>
     <string name="save_backup_locally">Save profiles to this device</string>
     <string name="share_backup">Share profiles</string>
@@ -314,11 +316,19 @@
     <string name="avg_time_info_desc">Estimated time the app was open and active.</string>
     <string name="active_sessions_info_desc">Number of days app usage was recorded.</string>
 
-    <!-- Automatic Backup Prototype (Debug) -->
-    <string name="auto_backup_title">Saved profiles on this device</string>
-    <string name="auto_backup_disclaimer">Keeps up to 3 copies of your profiles, including their boards, photos and recordings. Uninstalling the app or clearing its data removes these copies.</string>
-    <string name="auto_backup_toggle_label">Save profiles automatically</string>
-    <string name="auto_backup_family_required">Available with MyAACApp Family. Enable Debug Family override to test.</string>
+    <!-- Automatic Backups & Recovery -->
+    <string name="profile_backups_title">Backups</string>
+    <string name="backups_last_saved">Last backup: %1$s</string>
+    <string name="backups_none_yet">No backups yet</string>
+    <string name="backups_restore_button">Restore a backup</string>
+    <string name="backups_select_to_restore_title">Select a backup to restore</string>
+    <string name="backups_more_options_title">More options</string>
+    <string name="backups_more_options_summary">Import, export, and share profile files</string>
+    <string name="backups_profile_to_export_label">Profile to export</string>
+    <string name="auto_backup_title">On-device backups</string>
+    <string name="auto_backup_disclaimer">Up to 3 copies stay on this device. Uninstalling the app or clearing its data removes them.</string>
+    <string name="auto_backup_toggle_label">Automatic backups</string>
+    <string name="auto_backup_family_required">Automatic backups are available with Family Plus.</string>
     <string name="auto_backup_run_now">Save profiles now</string>
     <string name="auto_backup_simulate_failure">Simulate failed backup</string>
     <string name="auto_backup_trigger_workmanager">Trigger WorkManager scheduled job</string>
@@ -370,7 +380,7 @@
     <string name="drive_backup_no_account_selected">No Google account selected.</string>
 
     <!-- Shared Folder Backup Sync (Debug) -->
-    <string name="shared_folder_section_title">Profiles on Drive</string>
+    <string name="shared_folder_section_title">Shared backup folder</string>
     <string name="shared_folder_setup_title">Set up a profile folder</string>
     <string name="shared_folder_watch_tutorial">View sharing tutorial</string>
     <string name="shared_folder_tutorial_next">Next</string>
@@ -392,11 +402,11 @@
     <string name="shared_folder_share_drive_unavailable">Google Drive couldn’t be opened. Open your storage app and share the profile folder there.</string>
     <string name="shared_folder_setup_manage">Profile folder settings</string>
     <string name="shared_folder_choose">Choose profile folder</string>
-    <string name="shared_folder_setup_instructions">In Drive, create a folder for your profiles or choose the one you already use. Tap “Use this folder.”\n\nUsing different Google accounts? Share the folder with the other account as an Editor. If it’s missing from the picker, add a shortcut in My Drive.</string>
+    <string name="shared_folder_setup_instructions">To share boards between caregiver and child devices, install Google Drive and sign in on each device. In the folder picker, open the menu, select Drive, open or create a folder, and tap “Use this folder.”\n\nUsing different Google accounts? Share the folder with the other caregiver as an Editor (or Viewer for a child device) and open it under “Shared with me.”\n\nYou can also use another storage provider that appears in the picker. For manual file transfers, open Backups → More options.</string>
     <string name="shared_folder_setup_verified">Connected to your profile folder: %1$s</string>
     <string name="shared_folder_setup_ready">Profile folder ready: %1$s</string>
     <string name="shared_folder_setup_checking">Checking folder access…</string>
-    <string name="shared_folder_setup_error">Couldn’t open this folder. Check that you can edit it and choose it again.</string>
+    <string name="shared_folder_setup_error">Couldn’t verify access to this folder. Check that you can edit it or choose a different folder in Google Drive or another supported provider.</string>
     <string name="shared_folder_clear_button">Disconnect folder</string>
     <string name="shared_folder_selected">Selected folder: %1$s</string>
     <string name="shared_folder_not_selected">No profile folder selected</string>
@@ -407,11 +417,103 @@
     <string name="shared_folder_downloading">Getting profiles from the folder…</string>
     <string name="shared_folder_ready_title">Profiles ready to load</string>
     <string name="shared_folder_ready_desc">Profiles saved on %1$s are ready. Confirm to replace the profiles on this device.</string>
-    <string name="shared_folder_restore_now">Load profiles from Drive</string>
-    <string name="shared_folder_back_up_now">Save profiles to Drive</string>
+    <string name="shared_folder_restore_now">Restore all profiles</string>
+    <string name="shared_folder_back_up_now">Back up all profiles</string>
     <string name="shared_folder_status_up_to_date">This copy of your profiles is already in the folder.</string>
     <string name="shared_folder_status_no_backups">No saved profiles found in this folder yet.</string>
     <string name="shared_folder_error_revoked">Folder access was lost. Open Profile folder settings and choose it again.</string>
     <string name="shared_folder_error_copy">Couldn’t save profiles to the folder. The app will try again.</string>
     <string name="shared_folder_error_download">Couldn’t get profiles from the folder. Try loading them again.</string>
+
+    <!-- Family Plus Board Sharing & Caregiver/Child Roles -->
+    <string name="board_sharing_section_title">Board sharing</string>
+    <string name="board_sharing_family_required">An active Family Plus entitlement is required to publish shared boards.</string>
+    <string name="board_sharing_caregiver_only">This action is available in caregiver mode only.</string>
+
+    <!-- Therapist Import & Caregiver Publish -->
+    <string name="board_sharing_caregiver_heading">Publish a board</string>
+    <string name="board_sharing_import_therapist_button">Import therapist profile</string>
+    <string name="board_sharing_export_profile_button">Export selected profile</string>
+    <string name="board_sharing_import_review_ready">Imported “%1$s” for review. Review and edit the board before publishing it for the child.</string>
+    <string name="board_sharing_import_failed">Couldn’t import the profile file. The file is invalid or unsupported.</string>
+    <string name="board_sharing_export_profile_success">Exported profile “%1$s” successfully.</string>
+    <string name="board_sharing_export_profile_failed">Couldn’t export the selected profile.</string>
+    <string name="board_sharing_select_profile_to_publish">Profile to publish</string>
+    <string name="board_sharing_publish_button">Publish board for child</string>
+    <string name="board_sharing_publishing">Publishing approved board to shared folder…</string>
+    <string name="board_sharing_publish_success">Published “%1$s” (revision %2$d).</string>
+    <string name="board_sharing_publish_failed">Couldn’t publish the board. Check your connection and edit access to the shared folder.</string>
+    <string name="board_sharing_connect_folder">Connect folder</string>
+    <string name="board_sharing_publish_folder_required">Select a shared profile folder with edit access first to publish a board.</string>
+    <string name="board_sharing_last_published_revision">Last revision published from this device: rev %1$d</string>
+    <string name="board_sharing_last_published_at_revision">Last published: %1$s (revision %2$d)</string>
+
+    <!-- Child Device Setup & Scoped Update -->
+    <string name="board_sharing_child_setup_heading">Child device</string>
+    <string name="board_sharing_child_setup_desc">Connect the shared folder with read-only access and choose a profile. Tap the gear on the board to check for updates. Press and hold for caregiver settings.</string>
+    <string name="board_sharing_child_connect_prompt">Connect the shared folder to choose a published board for the child device.</string>
+    <string name="board_sharing_child_connect_folder">Connect folder</string>
+    <string name="board_sharing_child_manage_setup">Manage setup</string>
+    <string name="board_sharing_child_no_published_boards">No published boards found in this folder yet. Publish a board on the caregiver device, then tap Refresh published boards.</string>
+    <string name="board_sharing_child_disconnect_setup">Disconnect child device</string>
+    <string name="board_sharing_child_folder_connected">Child folder connected: %1$s</string>
+    <string name="board_sharing_child_folder_not_connected">No child folder connected</string>
+    <string name="board_sharing_child_assign_profile_label">Choose a profile</string>
+    <string name="board_sharing_child_assigned_profile_value">Assigned profile: %1$s</string>
+    <string name="board_sharing_child_no_profile_assigned">Choose a profile</string>
+    <string name="board_sharing_child_setup_complete">Child setup ready for “%1$s”. “Get latest board” appears when an update is available.</string>
+    <string name="board_sharing_child_setup_cleared">Child device setup cleared.</string>
+    <string name="board_sharing_child_refresh_folder_profiles">Refresh published boards</string>
+
+    <!-- Child Communication Screen Strings -->
+    <string name="child_board_get_latest_button">Get latest board</string>
+    <string name="child_board_update_available">Update available</string>
+    <string name="child_board_downloading">Downloading board update… You can keep using the board</string>
+    <string name="child_board_updated_success">Board updated to latest revision (%1$d).</string>
+    <string name="child_board_already_up_to_date">Board is already up to date.</string>
+    <string name="child_board_update_failed">Couldn’t update the board. Your current board was kept unchanged.</string>
+    <string name="child_board_access_revoked">Shared folder access was lost. Ask a caregiver to reconnect the folder.</string>
+
+    <!-- Two Caregiver Seats (Milestone 2) -->
+    <string name="caregiver_seat_section_heading">Manage caregivers</string>
+    <string name="caregiver_seat_drive_permission_note">One subscription covers two caregivers. The folder owner grants access in the cloud storage app.</string>
+    <string name="caregiver_seat_sign_in_button">Sign in caregiver account</string>
+    <string name="caregiver_seat_sign_out_button">Sign out caregiver account</string>
+    <string name="caregiver_seat_signed_in_as">Signed in as %1$s</string>
+    <string name="caregiver_seat_not_signed_in">Not signed in to a caregiver account</string>
+    <string name="caregiver_seat_restore_and_link_button">Restore &amp; link purchase / Claim invite</string>
+    <string name="caregiver_seat_refresh_button">Refresh seat status</string>
+    <string name="caregiver_seat_usage_summary">Caregiver seats in use: %1$d of %2$d</string>
+    <string name="caregiver_seat_owner_active_status">Subscription owner active — board-sharing permissions enabled.</string>
+    <string name="caregiver_seat_invited_active_status">Invited caregiver active — board-sharing permissions enabled.</string>
+    <string name="caregiver_seat_invited_summary">Second caregiver: %1$s (%2$s)</string>
+    <string name="caregiver_seat_invite_email_label">Second caregiver email</string>
+    <string name="caregiver_seat_invite_button">Invite second caregiver</string>
+    <string name="caregiver_seat_replace_button">Replace second caregiver</string>
+    <string name="caregiver_seat_remove_button">Remove second caregiver</string>
+    <string name="caregiver_seat_invite_sent">Invitation recorded for %1$s</string>
+    <string name="caregiver_seat_replaced">Replaced second caregiver with %1$s</string>
+    <string name="caregiver_seat_removed">Removed the second caregiver from this subscription.</string>
+    <string name="caregiver_seat_signed_out">Signed out of caregiver account.</string>
+    <string name="caregiver_seat_signed_in_backend_pending">Signed in as %1$s. The seat verification backend is not configured in this build.</string>
+    <string name="caregiver_seat_signed_in_no_seat">Signed in. Tap “Restore &amp; link purchase / Claim invite” to verify access.</string>
+    <string name="caregiver_seat_no_active_entitlement">No active Family Plus purchase or invitation was found for this account.</string>
+    <string name="caregiver_seat_backend_not_configured">Caregiver invitations are unavailable in this version. The subscription owner can still publish boards.</string>
+    <string name="caregiver_seat_identity_not_configured">Google server OAuth Web Client ID is not configured in this build.</string>
+    <string name="caregiver_seat_sign_in_required">Please sign in with a caregiver account first.</string>
+    <string name="caregiver_seat_limit_reached">Caregiver seat limit (2) reached. Remove or replace the second caregiver first.</string>
+    <string name="caregiver_seat_owner_only">Only the subscription owner can invite, replace, or remove the second caregiver.</string>
+    <string name="caregiver_seat_access_revoked">Family Plus access expired, was refunded, or was revoked by the subscription owner.</string>
+    <string name="caregiver_seat_invite_not_found">No pending caregiver invitation was found for this account.</string>
+    <string name="caregiver_seat_invalid_email">Please enter a valid email address.</string>
+    <string name="caregiver_seat_generic_error">Couldn’t update caregiver seats right now. Try again.</string>
+    <string name="system_family_plus_required">Automatic backups require Family Plus</string>
+    <string name="system_automatic_backups_on">Automatic backups on</string>
+    <string name="system_automatic_backups_off">Automatic backups off</string>
+    <string name="system_reconnect_folder">Reconnect the folder</string>
+    <string name="system_folder_connected">Folder connected</string>
+    <string name="system_change_folder">Change folder</string>
+    <string name="system_caregiver_invites_unavailable">Invitations unavailable</string>
+    <string name="system_section_expanded">Expanded</string>
+    <string name="system_section_collapsed">Collapsed</string>
 </resources>

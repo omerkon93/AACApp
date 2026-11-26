@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -48,15 +49,8 @@ class MainActivity : ComponentActivity() {
         SplitCompat.installActivity(this)
     }
 
-    override fun onStart() {
-        super.onStart()
-        (application as? MyApplication)?.appContainer?.sharedFolderBackupManager?.onAppForegrounded()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        (application as? MyApplication)?.appContainer?.googleDriveBackupManager?.onAppOpened()
 
         enableEdgeToEdge()
         setContent {
@@ -100,6 +94,10 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.padding(innerPadding)
                             ) {
                                 composable("grid") {
+                                    LaunchedEffect(application) {
+                                        application.appContainer.roleSessionManager.enterChildMode()
+                                    }
+
                                     val onNavigateBackFromRoot: () -> Unit =
                                         remember(navController) {
                                             {
@@ -109,8 +107,9 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                     val onNavigateToAdmin: () -> Unit =
-                                        remember(navController) {
+                                        remember(navController, application) {
                                             {
+                                                application.appContainer.roleSessionManager.unlockCaregiverMode()
                                                 navController.navigate("admin")
                                             }
                                         }
@@ -133,6 +132,10 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 composable("admin") {
+                                    LaunchedEffect(application) {
+                                        application.appContainer.roleSessionManager.unlockCaregiverMode()
+                                    }
+
                                     val onNavigateBack =
                                         remember(navController) { { navController.popBackStack(); Unit } }
                                     val onNavigateToProfiles =
@@ -201,6 +204,10 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 composable("profiles") {
+                                    LaunchedEffect(application) {
+                                        application.appContainer.roleSessionManager.unlockCaregiverMode()
+                                    }
+
                                     val onNavigateBack =
                                         remember(navController) {
                                             {

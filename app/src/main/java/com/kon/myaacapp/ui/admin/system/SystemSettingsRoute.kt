@@ -101,9 +101,60 @@ fun SystemSettingsRoute(
             }
         }
 
+    val therapistProfileImportLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null) {
+                systemSettingsViewModel.onAction(
+                    SystemSettingsAction.TherapistProfileFileSelected(uri),
+                )
+            }
+        }
+
+    val singleProfileExportLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/zip"),
+        ) { uri ->
+            if (uri != null) {
+                systemSettingsViewModel.onAction(
+                    SystemSettingsAction.ExportSelectedProfileDestinationPicked(uri),
+                )
+            }
+        }
+
+    val childReadOnlyFolderPickerLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.StartActivityForResult(),
+        ) { result ->
+            val treeUri = result.data?.data
+            if (treeUri != null) {
+                systemSettingsViewModel.onAction(
+                    SystemSettingsAction.ChildSharedFolderSelected(treeUri),
+                )
+            }
+        }
+
+    val caregiverAccountSignInLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.StartActivityForResult(),
+        ) { result ->
+            systemSettingsViewModel.onAction(
+                SystemSettingsAction.CaregiverAccountSignInResultReceived(result.data),
+            )
+        }
+
     val backupMimeTypes = arrayOf(
         "application/zip",
         "application/x-zip-compressed",
+        "application/octet-stream",
+    )
+
+    val therapistProfileMimeTypes = arrayOf(
+        "application/zip",
+        "application/x-zip-compressed",
+        "application/json",
+        "text/plain",
         "application/octet-stream",
     )
 
@@ -248,6 +299,21 @@ fun SystemSettingsRoute(
                     }
                 }
 
+                SystemSettingsEffect.OpenTherapistProfileImportPicker -> {
+                    therapistProfileImportLauncher.launch(therapistProfileMimeTypes)
+                }
+
+                is SystemSettingsEffect.OpenSingleProfileExportPicker -> {
+                    singleProfileExportLauncher.launch(effect.suggestedFileName)
+                }
+
+                is SystemSettingsEffect.LaunchChildReadOnlyFolderPicker -> {
+                    childReadOnlyFolderPickerLauncher.launch(effect.intent)
+                }
+
+                is SystemSettingsEffect.LaunchCaregiverAccountSignIn -> {
+                    caregiverAccountSignInLauncher.launch(effect.intent)
+                }
             }
         }
     }

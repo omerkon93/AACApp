@@ -40,6 +40,13 @@ class AACRepository(
     private val profileRepository: ProfileRepository,
     private val settingsRepository: SettingsRepository,
 ) : TileRepository {
+    @Volatile
+    private var onBoardContentChanged: (suspend () -> Unit)? = null
+
+    fun setBoardContentChangedListener(listener: (suspend () -> Unit)?) {
+        onBoardContentChanged = listener
+    }
+
     private val json = Json {
         ignoreUnknownKeys = true
         prettyPrint = true
@@ -298,16 +305,14 @@ class AACRepository(
         )
     }
 
-    private fun lockInDefaultState(tileId: String, parentId: String?, state: TileLayoutState) {
-        profileRepository.scope.launch {
-            profileMutex.withLock {
-                val currentProfile = activeProfile.value ?: return@withLock
-                val key = getLayoutKey(parentId, tileId)
-                if (!currentProfile.layout.containsKey(key)) {
-                    val newLayout = currentProfile.layout.toMutableMap()
-                    newLayout[key] = state
-                    profileRepository.updateActiveProfile(currentProfile.copy(layout = newLayout))
-                }
+    private suspend fun lockInDefaultState(tileId: String, parentId: String?, state: TileLayoutState) {
+        profileMutex.withLock {
+            val currentProfile = activeProfile.value ?: return
+            val key = getLayoutKey(parentId, tileId)
+            if (!currentProfile.layout.containsKey(key)) {
+                val newLayout = currentProfile.layout.toMutableMap()
+                newLayout[key] = state
+                profileRepository.updateActiveProfile(currentProfile.copy(layout = newLayout))
             }
         }
     }
@@ -346,6 +351,7 @@ class AACRepository(
                 activeLanguageCode = languageCode,
             )
         )
+        onBoardContentChanged?.invoke()
 
         return true
     }
@@ -356,6 +362,7 @@ class AACRepository(
         newIndex: Int,
     ) {
         updateLayoutState(tileId, parentId) { it.copy(cellIndex = newIndex) }
+        onBoardContentChanged?.invoke()
     }
 
     override suspend fun updateTileVisibility(
@@ -364,6 +371,7 @@ class AACRepository(
         isHidden: Boolean,
     ) {
         updateLayoutState(tileId, parentId) { it.copy(isHidden = isHidden) }
+        onBoardContentChanged?.invoke()
     }
 
     private suspend fun updateLayoutState(tileId: String, parentId: String?, transform: (TileLayoutState) -> TileLayoutState) {
@@ -414,6 +422,7 @@ class AACRepository(
         val newLayout = currentProfile.layout.toMutableMap()
         newLayout[getLayoutKey(parentId, tileId)] = newState
         profileRepository.updateActiveProfile(currentProfile.copy(layout = newLayout))
+        onBoardContentChanged?.invoke()
     }
 
     override suspend fun removeTileFromCategory(
@@ -422,8 +431,11 @@ class AACRepository(
     ) {
         val currentProfile = activeProfile.value ?: return
         val newLayout = currentProfile.layout.toMutableMap()
-        newLayout.remove(getLayoutKey(parentId, tileId))
-        profileRepository.updateActiveProfile(currentProfile.copy(layout = newLayout))
+        val removed = newLayout.remove(getLayoutKey(parentId, tileId))
+        if (removed != null) {
+            profileRepository.updateActiveProfile(currentProfile.copy(layout = newLayout))
+            onBoardContentChanged?.invoke()
+        }
     }
 
     suspend fun migrateLegacyPlacements() {
@@ -555,6 +567,7 @@ class AACRepository(
                 existing.id == definition.id &&
                         existing.languageCode == definition.languageCode
             } + definition
+        onBoardContentChanged?.invoke()
     }
 
     private suspend fun saveDefinitionToDisk(definition: TileDefinition) =
@@ -622,6 +635,7 @@ class AACRepository(
                 existing.id == definition.id &&
                         existing.languageCode == definition.languageCode
             } + definition
+        onBoardContentChanged?.invoke()
     }
 
     override suspend fun updateTile(
@@ -691,6 +705,8 @@ class AACRepository(
                 definition.id == tile.id &&
                         definition.languageCode == tile.languageCode
             }
+
+        onBoardContentChanged?.invoke()
     }
 
     override suspend fun deleteTile(
@@ -871,6 +887,8 @@ class AACRepository(
         fromIndex: Int,
         toIndex: Int,
     ) {
+        if (fromIndex == toIndex) return
+        var modified = false
         profileMutex.withLock {
             val currentProfile = activeProfile.value ?: return@withLock
             val newLayout = currentProfile.layout.toMutableMap()
@@ -880,12 +898,19 @@ class AACRepository(
 
             if (itemFromEntry != null) {
                 newLayout[itemFromEntry.key] = itemFromEntry.value.copy(cellIndex = toIndex)
+                modified = true
             }
             if (itemToEntry != null) {
                 newLayout[itemToEntry.key] = itemToEntry.value.copy(cellIndex = fromIndex)
+                modified = true
             }
 
-            profileRepository.updateActiveProfile(currentProfile.copy(layout = newLayout))
+            if (modified) {
+                profileRepository.updateActiveProfile(currentProfile.copy(layout = newLayout))
+            }
+        }
+        if (modified) {
+            onBoardContentChanged?.invoke()
         }
     }
 

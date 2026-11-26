@@ -8,6 +8,7 @@ import com.kon.myaacapp.data.repository.ProfileRepository
 import com.kon.myaacapp.data.repository.SettingsRepository
 import com.kon.myaacapp.domain.model.CombinedTile
 import com.kon.myaacapp.domain.model.TileType
+import com.kon.myaacapp.domain.role.RoleSessionManager
 import com.kon.myaacapp.domain.service.AACTileService
 import com.kon.myaacapp.domain.service.SentenceManager
 import com.kon.myaacapp.domain.usecase.tile.IncrementTileClickUseCase
@@ -16,6 +17,8 @@ import com.kon.myaacapp.service.audio.AudioRecordingService
 import com.kon.myaacapp.service.audio.TextToSpeechHelper
 import com.kon.myaacapp.service.audio.TilePlaybackEvent
 import com.kon.myaacapp.service.audio.TileSpeechPlayer
+import com.kon.myaacapp.service.backup.BoardSharingManager
+import com.kon.myaacapp.service.backup.ChildBoardUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +34,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -44,6 +48,8 @@ class CommunicationViewModel(
     private val audioService: AudioRecordingService = AudioRecordingService(application),
     private val textToSpeechHelper: TextToSpeechHelper = TextToSpeechHelper(application),
     private val profileRepository: ProfileRepository? = null,
+    private val boardSharingManager: BoardSharingManager? = null,
+    private val roleSessionManager: RoleSessionManager? = null,
 ) : AndroidViewModel(application) {
 
     private val tileService =
@@ -235,13 +241,18 @@ class CommunicationViewModel(
             )
         }
 
+    private val childBoardStateFlow =
+        boardSharingManager?.childState ?: MutableStateFlow(ChildBoardUiState())
+
     val state: StateFlow<CommunicationState> =
         combine(
             communicationContent,
             layoutSettings,
+            childBoardStateFlow,
         ) {
                 content,
-                layout ->
+                layout,
+                childBoard ->
 
             CommunicationState(
                 tiles = content.tiles,
@@ -286,6 +297,12 @@ class CommunicationViewModel(
 
                 layoutSettingsLoaded = true,
                 isLoading = false,
+
+                isBoardUpdateAvailable = childBoard.isUpdateAvailable,
+                canRefreshBoardUpdates = childBoard.isSetupComplete,
+                isBoardUpdateDownloading = childBoard.isDownloading,
+                boardUpdateStatusMessage = childBoard.statusMessage,
+                boardUpdateErrorMessage = childBoard.errorMessage,
             )
         }.stateIn(
             scope = viewModelScope,
@@ -326,6 +343,28 @@ class CommunicationViewModel(
                     }
             }
         }
+
+        boardSharingManager?.let { sharing ->
+            viewModelScope.launch {
+                sharing.childState
+                    .map { it.folderUri to it.assignedProfileId }
+                    .distinctUntilChanged()
+                    .collect { (folderUri, assignedProfileId) ->
+                        if (!folderUri.isNullOrBlank() && !assignedProfileId.isNullOrBlank()) {
+                            sharing.checkChildUpdateAvailability()
+                        }
+                    }
+            }
+        }
+    }
+
+    private var manualBoardRefresh: Job? = null
+
+    suspend fun checkForBoardUpdate(reportAccessError: Boolean = true) {
+        val sharing = boardSharingManager ?: return
+        if (sharing.childState.value.isSetupComplete) {
+            sharing.checkChildUpdateAvailability(reportAccessError)
+        }
     }
 
     fun onAction(
@@ -362,10 +401,24 @@ class CommunicationViewModel(
 
             CommunicationAction
                 .AdminSettingsClicked -> {
+                roleSessionManager?.unlockCaregiverMode()
                 emitEffect(
                     CommunicationEffect
                         .OpenAdminSettings
                 )
+            }
+
+            CommunicationAction.GetLatestBoardClicked -> {
+                viewModelScope.launch {
+                    boardSharingManager?.getLatestBoardForChild()
+                }
+            }
+
+            CommunicationAction.RefreshBoardUpdatesClicked -> {
+                if (manualBoardRefresh?.isActive == true) return
+                manualBoardRefresh = viewModelScope.launch {
+                    checkForBoardUpdate(reportAccessError = false)
+                }
             }
 
             CommunicationAction.ErrorConsumed -> {

@@ -53,6 +53,8 @@ data class FamilyEntitlementState(
     val lastBillingFeedback: BillingFeedback = BillingFeedback.NONE,
     val isCachedOfflineEntitlement: Boolean = false,
     val isLoadingStoreOffer: Boolean = false,
+    val caregiverSeatRole: CaregiverSeatRole = CaregiverSeatRole.NONE,
+    val isServerVerified: Boolean = false,
 ) {
     val hasFamilyEntitlement: Boolean
         get() = tier == ProfilePlanTier.FAMILY

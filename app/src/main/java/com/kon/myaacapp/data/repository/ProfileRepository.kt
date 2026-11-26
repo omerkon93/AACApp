@@ -69,6 +69,13 @@ class ProfileRepository(
     private val familyEntitlementProvider: FamilyEntitlementProvider =
         StoreFamilyEntitlementProvider(),
 ) {
+    @Volatile
+    private var onBoardContentChanged: (suspend () -> Unit)? = null
+
+    fun setBoardContentChangedListener(listener: (suspend () -> Unit)?) {
+        onBoardContentChanged = listener
+    }
+
     companion object {
         private const val TAG = "ProfileRepository"
         private const val DEFAULT_PROFILE_ID = "default"
@@ -515,6 +522,10 @@ class ProfileRepository(
             )
 
             CreateProfileResult.Success(newProfile)
+        }.also { result ->
+            if (result is CreateProfileResult.Success) {
+                onBoardContentChanged?.invoke()
+            }
         }
     }
 
@@ -610,12 +621,17 @@ class ProfileRepository(
                 selectedProfile = targetProfile,
                 activeProfileChanged = shouldSwitchActive,
             )
+        }.also { result ->
+            if (result is SelectFreeCustomProfileResult.Success) {
+                onBoardContentChanged?.invoke()
+            }
         }
     }
 
     suspend fun deleteProfile(
         profileId: String,
     ) = withContext(Dispatchers.IO) {
+        var deleted = false
         profileMutex.withLock {
             /*
              * Keep the default profile available as a reliable fallback.
@@ -624,9 +640,11 @@ class ProfileRepository(
                 return@withLock
             }
 
+            val existedBefore = _profiles.value.any { it.profileId == profileId }
             val profileFile = profileFile(profileId)
+            val fileExisted = profileFile.exists()
 
-            if (profileFile.exists() && !profileFile.delete()) {
+            if (fileExisted && !profileFile.delete()) {
                 Log.e(
                     TAG,
                     "Failed to delete profile: $profileId",
@@ -634,6 +652,8 @@ class ProfileRepository(
 
                 return@withLock
             }
+
+            deleted = existedBefore || fileExisted
 
             _profiles.update { currentProfiles ->
                 currentProfiles.filterNot { profile ->
@@ -682,6 +702,9 @@ class ProfileRepository(
 
             _profileAvailability.value = partition
             _activeProfile.value = resolvedActive
+        }
+        if (deleted) {
+            onBoardContentChanged?.invoke()
         }
     }
 
@@ -739,6 +762,10 @@ class ProfileRepository(
                 recomputeResolvedStateLocked(useOverrides = false)
 
                 true
+            }.also { restored ->
+                if (restored) {
+                    onBoardContentChanged?.invoke()
+                }
             }
         }
 
