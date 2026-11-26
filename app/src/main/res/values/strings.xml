@@ -45,10 +45,10 @@
     <string name="female">נקבה</string>
     <string name="backup_and_restore">קובצי גיבוי ידניים לפרופילים</string>
     <string name="backup_failed">לא ניתן לשמור את הפרופילים</string>
-    <string name="save_backup_locally">שמירת פרופילים במכשיר</string>
-    <string name="share_backup">שיתוף פרופילים</string>
-    <string name="import_backup">טעינת פרופילים מקובץ</string>
-    <string name="backup_file_hint">טעינת קובץ תחליף את הפרופילים ואת הלוחות הנוכחיים. חפשו בתיקיית ההורדות קובץ ששמו מתחיל ב־MyAACApp_Backup_‎.</string>
+    <string name="save_backup_locally">שמירת קובץ גיבוי מלא</string>
+    <string name="share_backup">שיתוף קובץ גיבוי מלא</string>
+    <string name="import_backup">שחזור כל הפרופילים מקובץ</string>
+    <string name="backup_file_hint">בחרו קובץ ZIP של גיבוי מלא מ־MyAACApp.</string>
     <string name="export_success">הפרופילים נשמרו</string>
     <string name="export_failed">לא ניתן לשמור את הפרופילים</string>
     <string name="import_success">הפרופילים נטענו</string>
@@ -92,10 +92,10 @@
     <string name="system_preferences_guide_gender">בחרו ״זכר״ או ״נקבה״ כדי להשתמש בצורת ההקראה המתאימה, כשיש לאריח נוסח נוסף.</string>
     <string name="system_preferences_guide_language">תחת ״שפה״, בחרו ״עברית״ או ״אנגלית״. הבחירה משנה את שפת ממשק המטפל והתפריטים.</string>
     <string name="system_profile_file_guide_title">שמירה וטעינה של קובץ פרופילים</string>
-    <string name="system_profile_file_guide_save">בהגדרות המערכת, תחת ״גיבויים״ פתחו את ״אפשרויות נוספות״ ולחצו על ״שמירת פרופילים במכשיר״.</string>
+    <string name="system_profile_file_guide_save">בהגדרות המערכת, פתחו ״ייבוא וייצוא״ ולחצו על ״שמירת קובץ גיבוי מלא״.</string>
     <string name="system_profile_file_guide_destination">בחרו תיקייה שקל למצוא, למשל ״הורדות״, ולחצו על ״שמירה״ (Save). שימו לב לשם הקובץ ולתיקייה שבה שמרתם.</string>
-    <string name="system_profile_file_guide_load">כדי לפתוח עותק שמור מקובץ, תחת ״גיבויים״ פתחו את ״אפשרויות נוספות״ ולחצו על ״טעינת פרופילים מקובץ״.</string>
-    <string name="system_profile_file_guide_select">פתחו את התיקייה שבה שמרתם ובדקו את שם הקובץ לפני הבחירה. בחירה בקובץ תתחיל לטעון אותו ולהחליף את הפרופילים והלוחות הנוכחיים.</string>
+    <string name="system_profile_file_guide_load">לחצו על ״שחזור כל הפרופילים מקובץ״. בדקו את הקובץ ואשרו את השחזור.</string>
+    <string name="system_profile_file_guide_select">פתחו את התיקייה שבה שמרתם ובדקו את שם הקובץ. אישור השחזור יחליף את הפרופילים והלוחות הנוכחיים.</string>
     <string name="profile_management_guide_title">מדריך לניהול פרופילים</string>
     <string name="profile_management_guide_open">בלשונית ״מערכת״, לחצו על ״ניהול פרופילים״ כדי לראות את הפרופילים השמורים.</string>
     <string name="profile_management_guide_new">לחצו על סימן הפלוס כדי ליצור פרופיל חדש.</string>
@@ -366,11 +366,10 @@
     <string name="profile_backups_title">גיבויים</string>
     <string name="backups_last_saved">גיבוי אחרון: %1$s</string>
     <string name="backups_none_yet">עדיין אין גיבויים</string>
-    <string name="backups_restore_button">שחזור גיבוי</string>
+    <string name="backups_restore_button">שחזור גרסה</string>
     <string name="backups_select_to_restore_title">בחירת גיבוי לשחזור</string>
-    <string name="backups_more_options_title">אפשרויות נוספות</string>
-    <string name="backups_more_options_summary">ייבוא, ייצוא ושיתוף קובצי פרופיל</string>
-    <string name="backups_profile_to_export_label">פרופיל לייצוא</string>
+    <string name="backups_more_options_title">ייבוא וייצוא</string>
+    <string name="backups_more_options_summary">פרופיל אחד או קובץ גיבוי מלא</string>
     <string name="auto_backup_title">גיבויים במכשיר</string>
     <string name="auto_backup_disclaimer">עד 3 עותקים נשמרים במכשיר. הסרת האפליקציה או מחיקת הנתונים שלה תמחק אותם.</string>
     <string name="auto_backup_toggle_label">גיבוי אוטומטי</string>
@@ -515,8 +514,8 @@
 
     <!-- Therapist Import & Caregiver Publish -->
     <string name="board_sharing_caregiver_heading">פרסום לוח</string>
-    <string name="board_sharing_import_therapist_button">ייבוא פרופיל מקלינאי/ת</string>
-    <string name="board_sharing_export_profile_button">ייצוא הפרופיל הנבחר</string>
+    <string name="board_sharing_import_therapist_button">ייבוא פרופיל אחד</string>
+    <string name="board_sharing_export_profile_button">ייצוא פרופיל אחד</string>
     <string name="board_sharing_import_review_ready">הפרופיל ״%1$s״ יובא לסקירה. בדוק וערוך את הלוח לפני פרסום לילד.</string>
     <string name="board_sharing_import_failed">ייבוא קובץ הפרופיל נכשל. הקובץ פגום או שאינו נתמך.</string>
     <string name="board_sharing_export_profile_success">הפרופיל ״%1$s״ יוצא בהצלחה.</string>
@@ -601,4 +600,11 @@
     <string name="system_caregiver_invites_unavailable">הזמנות אינן זמינות</string>
     <string name="system_section_expanded">פתוח</string>
     <string name="system_section_collapsed">סגור</string>
+    <string name="system_file_one_profile">פרופיל אחד</string>
+    <string name="system_file_all_profiles">כל הפרופילים</string>
+    <string name="system_save_profile_file">שמירת קובץ</string>
+    <string name="system_share_profile_file">שיתוף קובץ</string>
+    <string name="system_restore_all_confirm_title">לשחזר את כל הפרופילים?</string>
+    <string name="system_restore_all_confirm_message">שחזור הקובץ ״%1$s״ יחליף את הפרופילים והלוחות הנוכחיים במכשיר.</string>
+    <string name="system_restore_all_profiles">שחזור כל הפרופילים</string>
 </resources>

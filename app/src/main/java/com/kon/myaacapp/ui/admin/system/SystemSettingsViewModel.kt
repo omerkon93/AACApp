@@ -752,35 +752,54 @@ class SystemSettingsViewModel(
                 }
             }
 
-            SystemSettingsAction.ExportSelectedProfileClicked -> {
-                val targetId = state.value.selectedPublishProfileId ?: return
+            is SystemSettingsAction.ExportSelectedProfileClicked -> {
+                val targetId = action.profileId
+                if (state.value.isBusy) return
                 val targetName = state.value.availableProfiles
                     .firstOrNull { it.profileId == targetId }
                     ?.profileName
                     ?.replace(Regex("[^A-Za-z0-9_\\u0590-\\u05FF-]"), "_")
                     ?.ifBlank { targetId }
-                    ?: targetId
-                emitEffect(
-                    SystemSettingsEffect.OpenSingleProfileExportPicker(
-                        suggestedFileName = "MyAAC_Profile_${targetName}.zip",
-                    ),
-                )
+                    ?: return
+                val fileName = "MyAAC_Profile_${targetName}.zip"
+                if (action.share) {
+                    val manager = boardSharingManager ?: return
+                    operationState.update { it.copy(isSharing = true) }
+                    viewModelScope.launch {
+                        try {
+                            manager.shareProfilePackage(targetId, fileName).fold(
+                                onSuccess = { emitEffect(SystemSettingsEffect.ShareBackup(it, R.string.system_share_profile_file)) },
+                                onFailure = { emitEffect(SystemSettingsEffect.ShowError(getLocalizedString(R.string.board_sharing_export_profile_failed))) },
+                            )
+                        } finally {
+                            operationState.update { it.copy(isSharing = false) }
+                        }
+                    }
+                } else {
+                    emitEffect(SystemSettingsEffect.OpenSingleProfileExportPicker(fileName, targetId))
+                }
             }
 
             is SystemSettingsAction.ExportSelectedProfileDestinationPicked -> {
-                val targetId = state.value.selectedPublishProfileId ?: return
+                val manager = boardSharingManager ?: return
+                if (state.value.isBusy) return
+                operationState.update { it.copy(isExporting = true) }
                 viewModelScope.launch {
-                    boardSharingManager?.exportProfilePackage(targetId, action.uri)
-                        ?.onSuccess {
-                            boardSharingManager.caregiverState.value.statusMessage?.let { msg ->
-                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                    try {
+                        manager.exportProfilePackage(action.profileId, action.uri)
+                            .onSuccess {
+                                manager.caregiverState.value.statusMessage?.let { msg ->
+                                    emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                                }
                             }
-                        }
-                        ?.onFailure {
-                            boardSharingManager.caregiverState.value.errorMessage?.let { err ->
-                                emitEffect(SystemSettingsEffect.ShowError(err))
+                            .onFailure {
+                                manager.caregiverState.value.errorMessage?.let { err ->
+                                    emitEffect(SystemSettingsEffect.ShowError(err))
+                                }
                             }
-                        }
+                    } finally {
+                        operationState.update { it.copy(isExporting = false) }
+                    }
                 }
             }
 

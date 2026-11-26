@@ -1,6 +1,8 @@
 package com.kon.myaacapp.ui.admin.system
 
 import android.net.Uri
+import androidx.annotation.StringRes
+import com.kon.myaacapp.R
 
 sealed interface SystemSettingsEffect {
 
@@ -16,6 +18,7 @@ sealed interface SystemSettingsEffect {
 
     data class ShareBackup(
         val uri: Uri,
+        @StringRes val titleRes: Int = R.string.share_backup,
     ) : SystemSettingsEffect
 
     data object RecreateActivity :
@@ -49,6 +52,7 @@ sealed interface SystemSettingsEffect {
 
     data class OpenSingleProfileExportPicker(
         val suggestedFileName: String,
+        val profileId: String,
     ) : SystemSettingsEffect
 
     data class LaunchChildReadOnlyFolderPicker(

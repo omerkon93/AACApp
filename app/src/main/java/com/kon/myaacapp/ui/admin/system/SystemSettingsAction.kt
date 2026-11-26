@@ -124,10 +124,11 @@ sealed interface SystemSettingsAction {
         val profileId: String,
     ) : SystemSettingsAction
 
-    data object ExportSelectedProfileClicked : SystemSettingsAction
+    data class ExportSelectedProfileClicked(val profileId: String, val share: Boolean) : SystemSettingsAction
 
     data class ExportSelectedProfileDestinationPicked(
         val uri: Uri,
+        val profileId: String,
     ) : SystemSettingsAction
 
     data object PublishSelectedBoardClicked : SystemSettingsAction

@@ -565,16 +565,21 @@ class FamilyBoardSharingInstrumentedTest {
                 // 1. Backups card is compact: no "Automatic backups" switch or "Save profiles now" button
                 composeRule.onNodeWithText("Automatic backups").assertDoesNotExist()
                 composeRule.onNodeWithText("Save profiles now").assertDoesNotExist()
-                composeRule.onNodeWithText("Restore a backup").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Restore version").performScrollTo().assertIsDisplayed()
 
-                // Therapist import and single-profile export live under Backups -> More options
-                composeRule.onNodeWithText("Import therapist profile").assertDoesNotExist()
-                composeRule.onNodeWithText("Export selected profile").assertDoesNotExist()
-                composeRule.onNodeWithText("More options").performScrollTo().performClick()
-                composeRule.onNodeWithText("Import therapist profile").performScrollTo().assertIsDisplayed()
-                composeRule.onNodeWithText("Export selected profile").performScrollTo().assertIsDisplayed()
-                // Collapse More options so profile chips don't collide with Publish a board
-                composeRule.onNodeWithText("More options").performScrollTo().performClick()
+                composeRule.onNodeWithText("Import one profile").assertDoesNotExist()
+                composeRule.onNodeWithText("Export one profile").assertDoesNotExist()
+                composeRule.onNodeWithText("Import & export").performScrollTo().performClick()
+                composeRule.onNodeWithText("Restore all profiles from a file").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Import one profile").performScrollTo().assertIsDisplayed()
+                val publishProfileBeforeExport = caregiverVm.state.value.selectedPublishProfileId
+                composeRule.onNodeWithText("Export one profile").performScrollTo().performClick()
+                composeRule.onNodeWithText("Ariel Shared").performClick()
+                composeRule.onNodeWithText("Save file").assertIsDisplayed()
+                composeRule.onNodeWithText("Share file").assertIsDisplayed()
+                composeRule.onNodeWithText("Cancel").performClick()
+                assertEquals(publishProfileBeforeExport, caregiverVm.state.value.selectedPublishProfileId)
+                composeRule.onNodeWithText("Import & export").performScrollTo().performClick()
 
                 // Manage caregivers is hidden when seat backend/identity are unavailable
                 composeRule.onNodeWithText("Manage caregivers").assertDoesNotExist()

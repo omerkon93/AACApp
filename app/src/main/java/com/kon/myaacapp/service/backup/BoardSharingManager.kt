@@ -3,6 +3,7 @@ package com.kon.myaacapp.service.backup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
 import android.util.Log
 import androidx.annotation.StringRes
 import com.kon.myaacapp.R
@@ -294,6 +295,24 @@ class BoardSharingManager(
                 throw t
             } finally {
                 tempExport.delete()
+            }
+        }
+    }
+
+    suspend fun shareProfilePackage(profileId: String, fileName: String): Result<Uri> = withContext(ioDispatcher) {
+        runCatching {
+            roleSessionManager.requireCaregiver("shareProfilePackage")
+            val cacheRoot = File(context.cacheDir, "profile_shares")
+            val expiration = System.currentTimeMillis() - 24 * 60 * 60 * 1_000L
+            cacheRoot.listFiles()?.filter { it.lastModified() < expiration }?.forEach { it.deleteRecursively() }
+            val shareDirectory = File(cacheRoot, UUID.randomUUID().toString()).apply { mkdirs() }
+            try {
+                val file = File(shareDirectory, File(fileName).name)
+                scopedProfilePackageService.exportSingleProfileArchive(profileId, file).getOrThrow()
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            } catch (error: Exception) {
+                shareDirectory.deleteRecursively()
+                throw error
             }
         }
     }

@@ -47,10 +47,10 @@
     <string name="female">Female</string>
     <string name="backup_and_restore">Manual profile backup files</string>
     <string name="backup_failed">Couldn’t save profiles</string>
-    <string name="save_backup_locally">Save profiles to this device</string>
-    <string name="share_backup">Share profiles</string>
-    <string name="import_backup">Load profiles from a file</string>
-    <string name="backup_file_hint">Loading a file replaces the current profiles and their boards. Look for a file starting with MyAACApp_Backup_ in Downloads.</string>
+    <string name="save_backup_locally">Save full backup file</string>
+    <string name="share_backup">Share full backup file</string>
+    <string name="import_backup">Restore all profiles from a file</string>
+    <string name="backup_file_hint">Choose a full backup ZIP from MyAACApp.</string>
     <string name="export_success">Profiles saved</string>
     <string name="export_failed">Couldn’t save profiles</string>
     <string name="import_success">Profiles loaded</string>
@@ -320,11 +320,10 @@
     <string name="profile_backups_title">Backups</string>
     <string name="backups_last_saved">Last backup: %1$s</string>
     <string name="backups_none_yet">No backups yet</string>
-    <string name="backups_restore_button">Restore a backup</string>
+    <string name="backups_restore_button">Restore version</string>
     <string name="backups_select_to_restore_title">Select a backup to restore</string>
-    <string name="backups_more_options_title">More options</string>
-    <string name="backups_more_options_summary">Import, export, and share profile files</string>
-    <string name="backups_profile_to_export_label">Profile to export</string>
+    <string name="backups_more_options_title">Import &amp; export</string>
+    <string name="backups_more_options_summary">One profile or a full backup file</string>
     <string name="auto_backup_title">On-device backups</string>
     <string name="auto_backup_disclaimer">Up to 3 copies stay on this device. Uninstalling the app or clearing its data removes them.</string>
     <string name="auto_backup_toggle_label">Automatic backups</string>
@@ -432,8 +431,8 @@
 
     <!-- Therapist Import & Caregiver Publish -->
     <string name="board_sharing_caregiver_heading">Publish a board</string>
-    <string name="board_sharing_import_therapist_button">Import therapist profile</string>
-    <string name="board_sharing_export_profile_button">Export selected profile</string>
+    <string name="board_sharing_import_therapist_button">Import one profile</string>
+    <string name="board_sharing_export_profile_button">Export one profile</string>
     <string name="board_sharing_import_review_ready">Imported “%1$s” for review. Review and edit the board before publishing it for the child.</string>
     <string name="board_sharing_import_failed">Couldn’t import the profile file. The file is invalid or unsupported.</string>
     <string name="board_sharing_export_profile_success">Exported profile “%1$s” successfully.</string>
@@ -516,4 +515,11 @@
     <string name="system_caregiver_invites_unavailable">Invitations unavailable</string>
     <string name="system_section_expanded">Expanded</string>
     <string name="system_section_collapsed">Collapsed</string>
+    <string name="system_file_one_profile">One profile</string>
+    <string name="system_file_all_profiles">All profiles</string>
+    <string name="system_save_profile_file">Save file</string>
+    <string name="system_share_profile_file">Share file</string>
+    <string name="system_restore_all_confirm_title">Restore all profiles?</string>
+    <string name="system_restore_all_confirm_message">Restoring “%1$s” replaces the current profiles and boards on this device.</string>
+    <string name="system_restore_all_profiles">Restore all profiles</string>
 </resources>

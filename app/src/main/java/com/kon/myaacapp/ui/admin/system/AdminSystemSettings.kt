@@ -85,6 +85,7 @@ fun AdminSystemSettings(
     onAction: (SystemSettingsAction) -> Unit,
 ) {
     var showBackupStorageSetup by rememberSaveable { mutableStateOf(false) }
+    var exportProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     var showRestoreBackupPicker by rememberSaveable { mutableStateOf(false) }
     var driveTutorial by rememberSaveable { mutableStateOf<AdminTutorial?>(null) }
     var showDriveShare by rememberSaveable { mutableStateOf(false) }
@@ -371,6 +372,53 @@ fun AdminSystemSettings(
                     Text(
                         text = stringResource(R.string.cancel)
                     )
+                }
+            },
+        )
+    }
+
+    exportProfileId?.let { selectedId ->
+        val canExport = !state.isBusy && state.availableProfiles.any { it.profileId == selectedId }
+        AlertDialog(
+            onDismissRequest = { exportProfileId = null },
+            title = { Text(stringResource(R.string.board_sharing_export_profile_button)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    state.availableProfiles.forEach { profile ->
+                        FilterChip(
+                            selected = selectedId == profile.profileId,
+                            onClick = { exportProfileId = profile.profileId },
+                            label = { Text(profile.profileName) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            exportProfileId = null
+                            onAction(SystemSettingsAction.ExportSelectedProfileClicked(selectedId, share = true))
+                        },
+                        enabled = canExport,
+                    ) {
+                        Text(stringResource(R.string.system_share_profile_file))
+                    }
+                    TextButton(
+                        onClick = {
+                            exportProfileId = null
+                            onAction(SystemSettingsAction.ExportSelectedProfileClicked(selectedId, share = false))
+                        },
+                        enabled = canExport,
+                    ) {
+                        Text(stringResource(R.string.system_save_profile_file))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { exportProfileId = null }) {
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )
@@ -773,17 +821,55 @@ fun AdminSystemSettings(
                     Text(stringResource(R.string.backups_restore_button))
                 }
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 2.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
+                if (state.isDebugBuild) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.debug_family_override_label),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = state.debugFamilyOverrideActive,
+                            onCheckedChange = { checked ->
+                                onAction(SystemSettingsAction.ToggleDebugFamilyOverride(checked))
+                            },
+                            enabled = !state.isBusy,
+                        )
+                    }
+                }
+            }
+        }
+
+        FamilyPlusBoardSharingCard(
+            state = state,
+            onAction = onAction,
+            onOpenFolderSetup = { showBackupStorageSetup = true },
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
                 SettingsDisclosure(
                     title = stringResource(R.string.backups_more_options_title),
                     summary = stringResource(R.string.backups_more_options_summary),
                 ) {
-                    Button(
+                    Text(
+                        text = stringResource(R.string.system_file_all_profiles),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    OutlinedButton(
                         onClick = onSaveBackupClick,
                         enabled = state.canRunBackupOperation,
                         modifier = Modifier.fillMaxWidth(),
@@ -837,6 +923,10 @@ fun AdminSystemSettings(
                         color = MaterialTheme.colorScheme.outlineVariant,
                     )
 
+                    Text(
+                        text = stringResource(R.string.system_file_one_profile),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
                     OutlinedButton(
                         onClick = { onAction(SystemSettingsAction.ImportTherapistProfileClicked) },
                         enabled = !state.isBusy,
@@ -848,34 +938,13 @@ fun AdminSystemSettings(
                         Text(stringResource(R.string.board_sharing_import_therapist_button))
                     }
 
-                    if (state.availableProfiles.isNotEmpty()) {
-                        Text(
-                            text = stringResource(R.string.backups_profile_to_export_label),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            state.availableProfiles.forEach { profile ->
-                                FilterChip(
-                                    selected = state.selectedPublishProfileId == profile.profileId,
-                                    onClick = {
-                                        onAction(SystemSettingsAction.SelectProfileToPublish(profile.profileId))
-                                    },
-                                    label = { Text(profile.profileName) },
-                                    enabled = !state.isBusy,
-                                )
-                            }
-                        }
-                    }
-
                     OutlinedButton(
-                        onClick = { onAction(SystemSettingsAction.ExportSelectedProfileClicked) },
-                        enabled = !state.isBusy && state.selectedPublishProfileId != null,
+                        onClick = {
+                            exportProfileId = state.availableProfiles
+                                .firstOrNull { it.profileId == state.activeProfileId }?.profileId
+                                ?: state.availableProfiles.firstOrNull()?.profileId
+                        },
+                        enabled = !state.isBusy && state.availableProfiles.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                     ) {
@@ -883,42 +952,9 @@ fun AdminSystemSettings(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.board_sharing_export_profile_button))
                     }
-
-                    if (state.isDebugBuild) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 4.dp),
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.debug_family_override_label),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Switch(
-                                checked = state.debugFamilyOverrideActive,
-                                onCheckedChange = { checked ->
-                                    onAction(SystemSettingsAction.ToggleDebugFamilyOverride(checked))
-                                },
-                                enabled = !state.isBusy,
-                            )
-                        }
-                    }
                 }
             }
         }
-
-        FamilyPlusBoardSharingCard(
-            state = state,
-            onAction = onAction,
-            onOpenFolderSetup = { showBackupStorageSetup = true },
-        )
 
         Spacer(modifier = Modifier.height(16.dp))
     }

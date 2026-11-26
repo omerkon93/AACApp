@@ -15,4 +15,8 @@
     <cache-path
         name="shared_backups"
         path="backups/" />
+
+    <cache-path
+        name="shared_profile_files"
+        path="profile_shares/" />
 </paths>

@@ -5,17 +5,26 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +54,8 @@ fun SystemSettingsRoute(
 
     val state by systemSettingsViewModel.state
         .collectAsStateWithLifecycle()
+    var pendingBackupRestore by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var pendingExportProfileId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val backupDestinationLauncher =
         rememberLauncherForActivityResult(
@@ -67,16 +78,7 @@ fun SystemSettingsRoute(
         rememberLauncherForActivityResult(
             contract =
                 ActivityResultContracts.OpenDocument(),
-        ) { uri ->
-            if (uri != null) {
-                systemSettingsViewModel.onAction(
-                    SystemSettingsAction
-                        .ImportBackupFileSelected(
-                            uri = uri,
-                        )
-                )
-            }
-        }
+        ) { uri -> pendingBackupRestore = uri }
 
     val googleSignInLauncher =
         rememberLauncherForActivityResult(
@@ -116,9 +118,11 @@ fun SystemSettingsRoute(
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.CreateDocument("application/zip"),
         ) { uri ->
-            if (uri != null) {
+            val profileId = pendingExportProfileId
+            pendingExportProfileId = null
+            if (uri != null && profileId != null) {
                 systemSettingsViewModel.onAction(
-                    SystemSettingsAction.ExportSelectedProfileDestinationPicked(uri),
+                    SystemSettingsAction.ExportSelectedProfileDestinationPicked(uri, profileId),
                 )
             }
         }
@@ -157,9 +161,6 @@ fun SystemSettingsRoute(
         "text/plain",
         "application/octet-stream",
     )
-
-    val shareBackupTitle =
-        stringResource(R.string.share_backup)
 
     LaunchedEffect(
         systemSettingsViewModel,
@@ -206,7 +207,7 @@ fun SystemSettingsRoute(
                     context.startActivity(
                         Intent.createChooser(
                             shareIntent,
-                            shareBackupTitle,
+                            context.getString(effect.titleRes),
                         )
                     )
                 }
@@ -304,6 +305,7 @@ fun SystemSettingsRoute(
                 }
 
                 is SystemSettingsEffect.OpenSingleProfileExportPicker -> {
+                    pendingExportProfileId = effect.profileId
                     singleProfileExportLauncher.launch(effect.suggestedFileName)
                 }
 
@@ -322,4 +324,37 @@ fun SystemSettingsRoute(
         state,
         systemSettingsViewModel::onAction,
     )
+
+    pendingBackupRestore?.let { uri ->
+        val fileName by produceState(initialValue = uri.lastPathSegment.orEmpty(), uri, context) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.query(
+                        uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
+                    )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { pendingBackupRestore = null },
+            title = { Text(stringResource(R.string.system_restore_all_confirm_title)) },
+            text = { Text(stringResource(R.string.system_restore_all_confirm_message, fileName)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingBackupRestore = null
+                        systemSettingsViewModel.onAction(SystemSettingsAction.ImportBackupFileSelected(uri))
+                    },
+                    enabled = state.canRunBackupOperation,
+                ) {
+                    Text(stringResource(R.string.system_restore_all_profiles))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingBackupRestore = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
 }
