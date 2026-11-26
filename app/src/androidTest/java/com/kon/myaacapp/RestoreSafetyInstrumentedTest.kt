@@ -18,6 +18,7 @@ import com.kon.myaacapp.data.local.entity.TilePlacement
 import com.kon.myaacapp.data.repository.AACRepository
 import com.kon.myaacapp.data.repository.ProfileRepository
 import com.kon.myaacapp.data.repository.SettingsRepository
+import com.kon.myaacapp.domain.entitlement.ConfigurableFamilyEntitlementProvider
 import com.kon.myaacapp.domain.model.TileDefinition
 import com.kon.myaacapp.domain.model.TileLayoutState
 import com.kon.myaacapp.domain.model.TileType
@@ -551,6 +552,7 @@ class RestoreSafetyInstrumentedTest {
         val badZip = File(externalArchiveDir, "bad_vm_test.zip").apply {
             writeBytes(validZip.readBytes().copyOf(128))
         }
+        val entitlement = ConfigurableFamilyEntitlementProvider()
 
         val viewModel = SystemSettingsViewModel(
             application = application,
@@ -558,6 +560,7 @@ class RestoreSafetyInstrumentedTest {
             aacRepository = aacRepository,
             profileRepository = profileRepository,
             backupService = backupService,
+            familyEntitlementProvider = entitlement,
         )
 
         val emittedEffects = mutableListOf<SystemSettingsEffect>()

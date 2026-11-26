@@ -185,7 +185,7 @@ class FamilyBoardSharingInstrumentedTest {
             caregiver.aacRepository.reload()
 
             // 2. Child device starts with an initial Noa board + a Sibling board + custom settings + Room row
-            val child = createDeviceStack("child_e2e", sharedCloud, hasFamily = false)
+            val child = createDeviceStack("child_e2e", sharedCloud, hasFamily = true)
             child.settingsRepository.updateInterfaceLanguageCode("en")
             child.settingsRepository.updateGridColumns(4)
             child.settingsRepository.updateGridRows(3)
@@ -373,8 +373,29 @@ class FamilyBoardSharingInstrumentedTest {
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 !communicationVm.state.value.showSentenceBar
             }
+            child.storageClient.omitFileFromNextListing = rev2.archiveFileName
             settings.performClick()
             pinDialog.assertDoesNotExist()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                communicationVm.state.value.isBoardUpdateAvailable
+            }
+            child.entitlement.setFamilyEntitlementActive(false)
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                !communicationVm.state.value.canRefreshBoardUpdates
+            }
+            composeRule.onNodeWithText(getLatestLabel).assertDoesNotExist()
+            assertEquals(
+                com.kon.myaacapp.service.backup.ChildBoardSyncStatus.SUBSCRIPTION_REQUIRED,
+                child.boardSharingManager.checkChildUpdateAvailability(),
+            )
+            assertTrue(
+                child.boardSharingManager.getLatestBoardForChild()
+                    is com.kon.myaacapp.service.backup.ChildBoardUpdateOutcome.Failed,
+            )
+            assertEquals("noa_child_profile", child.settingsRepository.childAssignedProfileIdFlow.first())
+            composeRule.onNodeWithText("Mango").assertIsDisplayed()
+
+            child.entitlement.setFamilyEntitlementActive(true)
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 communicationVm.state.value.isBoardUpdateAvailable
             }
@@ -400,7 +421,7 @@ class FamilyBoardSharingInstrumentedTest {
         val cloud = SharedDriveFolderInMemory()
         val folder = Uri.parse("content://com.google.android.apps.docs.storage/tree/RefreshBoards")
         val publisher = createDeviceStack("refresh_publisher", cloud, hasFamily = true)
-        val receiver = createDeviceStack("refresh_receiver", cloud, hasFamily = false)
+        val receiver = createDeviceStack("refresh_receiver", cloud, hasFamily = true)
         publisher.roleSessionManager.unlockCaregiverMode()
         receiver.roleSessionManager.unlockCaregiverMode()
 
@@ -544,6 +565,7 @@ class FamilyBoardSharingInstrumentedTest {
                 roleSessionManager = child.roleSessionManager,
             )
             val showChildScreen = androidx.compose.runtime.mutableStateOf(false)
+            val fullProfileFileActions = mutableListOf<SystemSettingsAction>()
 
             try {
                 composeRule.setContent {
@@ -556,7 +578,13 @@ class FamilyBoardSharingInstrumentedTest {
                     ) {
                         MyAACAppTheme {
                             androidx.compose.runtime.key(isChild) {
-                                AdminSystemSettings(state, activeVm::onAction)
+                                AdminSystemSettings(state) { action ->
+                                    when (action) {
+                                        SystemSettingsAction.SaveBackupClicked,
+                                        SystemSettingsAction.ShareBackupClicked -> fullProfileFileActions.add(action)
+                                        else -> activeVm.onAction(action)
+                                    }
+                                }
                             }
                         }
                     }
@@ -603,6 +631,31 @@ class FamilyBoardSharingInstrumentedTest {
                 showChildScreen.value = true
                 composeRule.waitForIdle()
 
+                composeRule.onNodeWithText("Restore version").assertDoesNotExist()
+                composeRule.onNodeWithText("Publish a board").assertDoesNotExist()
+                composeRule.onNodeWithText("Child device").assertDoesNotExist()
+                assertTrue(child.boardSharingManager.onChildFolderSelected(folder).isFailure)
+                assertTrue(child.boardSharingManager.refreshAvailablePublishedBoardsInChildFolder().isFailure)
+                assertTrue(child.boardSharingManager.assignChildProfile("shared_ariel", "Ariel Shared").isFailure)
+                composeRule.onNodeWithText("Import & export").performScrollTo().performClick()
+                composeRule.onNodeWithText("Restore all profiles from a file").performScrollTo().assertIsDisplayed()
+                val shareAllProfiles = composeRule.onNodeWithText("Share all profiles")
+                shareAllProfiles.performScrollTo().performClick()
+                composeRule.onNodeWithText("Save file").performClick()
+                shareAllProfiles.performScrollTo().performClick()
+                composeRule.onNodeWithText("Share file").performClick()
+                composeRule.runOnIdle {
+                    assertEquals(
+                        listOf(SystemSettingsAction.SaveBackupClicked, SystemSettingsAction.ShareBackupClicked),
+                        fullProfileFileActions,
+                    )
+                }
+                composeRule.onNodeWithText("Import one profile").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Export one profile").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Import & export").performScrollTo().performClick()
+
+                child.entitlement.setFamilyEntitlementActive(true)
+                composeRule.waitUntil(5_000) { childVm.state.value.hasFamilyEntitlement }
                 composeRule.onNodeWithText("Child device").performScrollTo().performClick()
                 composeRule.onAllNodesWithText("Connect folder")[0].performScrollTo().assertIsDisplayed()
 
@@ -674,7 +727,7 @@ class FamilyBoardSharingInstrumentedTest {
             caregiver.sharedFolderBackupManager.backUpToSharedFolder().getOrThrow()
 
             // Child device configured in Hebrew for "assigned_noa_he"
-            val child = createDeviceStack("child_he", sharedCloud, hasFamily = false)
+            val child = createDeviceStack("child_he", sharedCloud, hasFamily = true)
             child.settingsRepository.updateInterfaceLanguageCode("he")
             val childInitial = UserProfile(
                 profileId = "assigned_noa_he",
@@ -874,6 +927,9 @@ class FamilyBoardSharingInstrumentedTest {
         @Volatile
         var onReadArchiveGate: (suspend () -> Unit)? = null
 
+        @Volatile
+        var omitFileFromNextListing: String? = null
+
         override suspend fun takePersistableFolderPermission(
             treeUri: Uri,
             writeRequired: Boolean,
@@ -899,7 +955,9 @@ class FamilyBoardSharingInstrumentedTest {
 
         override suspend fun listFiles(treeUri: Uri): Result<List<SharedFolderEntry>> = runCatching {
             if (!readPerm) throw SecurityException("No read permission")
-            cloud.files.map { (name, bytes) ->
+            val omittedFile = omitFileFromNextListing
+            omitFileFromNextListing = null
+            cloud.files.filterKeys { it != omittedFile }.map { (name, bytes) ->
                 SharedFolderEntry(
                     documentId = name,
                     documentUri = Uri.parse("content://com.google.android.apps.docs.storage/doc/$name"),

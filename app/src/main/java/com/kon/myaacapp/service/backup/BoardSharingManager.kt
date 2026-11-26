@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +71,9 @@ class BoardSharingManager(
 
     private val _childState = MutableStateFlow(ChildBoardUiState())
     val childState: StateFlow<ChildBoardUiState> = _childState.asStateFlow()
+    val familyEntitlementState = familyEntitlementProvider.entitlementState
+    val canUseChildUpdates: Boolean
+        get() = familyEntitlementState.value.hasFamilyEntitlement
 
     private val _caregiverState = MutableStateFlow(CaregiverBoardSharingState())
     val caregiverState: StateFlow<CaregiverBoardSharingState> = _caregiverState.asStateFlow()
@@ -490,6 +494,7 @@ class BoardSharingManager(
     suspend fun onChildFolderSelected(treeUri: Uri): Result<String> = withContext(ioDispatcher) {
         runCatching {
             roleSessionManager.requireCaregiver("connectChildSharedFolder")
+            check(canUseChildUpdates) { resolveLocalizedString(R.string.child_board_family_required) }
             _caregiverState.update {
                 it.copy(isConfiguringChildFolder = true, statusMessage = null, errorMessage = null)
             }
@@ -557,6 +562,7 @@ class BoardSharingManager(
         withContext(ioDispatcher) {
             runCatching {
                 roleSessionManager.requireCaregiver("refreshChildFolderBoards")
+                check(canUseChildUpdates) { resolveLocalizedString(R.string.child_board_family_required) }
                 val folderUriStr = settingsRepository.childSharedFolderUriFlow.first()
                     ?.takeIf { it.isNotBlank() }
                     ?: run {
@@ -588,6 +594,7 @@ class BoardSharingManager(
     ): Result<Unit> = withContext(ioDispatcher) {
         runCatching {
             roleSessionManager.requireCaregiver("assignChildProfile")
+            check(canUseChildUpdates) { resolveLocalizedString(R.string.child_board_family_required) }
             val trimmedId = profileId.trim()
             val trimmedName = profileName.trim().ifEmpty { trimmedId }
             require(trimmedId.isNotEmpty()) { "Assigned profileId must not be blank" }
@@ -654,8 +661,17 @@ class BoardSharingManager(
      */
     suspend fun checkChildUpdateAvailability(
         reportAccessError: Boolean = true,
+    ): ChildBoardSyncStatus = checkChildUpdateAvailability(reportAccessError, emptyList())
+
+    suspend fun refreshChildUpdateAvailability(): ChildBoardSyncStatus =
+        checkChildUpdateAvailability(false, MANUAL_REFRESH_RETRY_DELAYS_MS)
+
+    private suspend fun checkChildUpdateAvailability(
+        reportAccessError: Boolean,
+        retryDelays: List<Long>,
     ): ChildBoardSyncStatus = withContext(ioDispatcher) {
         childUpdateMutex.withLock {
+            if (!canUseChildUpdates) return@withLock ChildBoardSyncStatus.SUBSCRIPTION_REQUIRED
             val folderUriStr = settingsRepository.childSharedFolderUriFlow.first()
             val assignedProfileId = settingsRepository.childAssignedProfileIdFlow.first()
             if (folderUriStr.isNullOrBlank() || assignedProfileId.isNullOrBlank()) {
@@ -674,9 +690,27 @@ class BoardSharingManager(
             _childState.update { it.copy(isChecking = true) }
             try {
                 runCatching { storageClient.refreshFolder(treeUri) }
-                val remoteRecord = findRemotePublicationForProfile(treeUri, assignedProfileId)
                 val applied = readAppliedPublicationsMap()[assignedProfileId]
                 val localExists = localProfileFileExists(assignedProfileId)
+                fun isNewer(record: BoardPublicationRecord?): Boolean = record != null && (
+                    !localExists || applied == null || record.revision > applied.appliedRevision ||
+                        (record.revision == applied.appliedRevision &&
+                            record.publicationId != applied.appliedPublicationId)
+                    )
+
+                var remoteRecord = findRemotePublicationForProfile(treeUri, assignedProfileId)
+                // Providers can return cached results while the folder refresh is in progress.
+                for (retryDelay in retryDelays) {
+                    if (isNewer(remoteRecord)) break
+                    delay(retryDelay)
+                    if (!canUseChildUpdates) return@withLock ChildBoardSyncStatus.SUBSCRIPTION_REQUIRED
+                    if (folderUriStr != settingsRepository.childSharedFolderUriFlow.first() ||
+                        assignedProfileId != settingsRepository.childAssignedProfileIdFlow.first()
+                    ) {
+                        return@withLock _childState.value.syncStatus
+                    }
+                    remoteRecord = findRemotePublicationForProfile(treeUri, assignedProfileId)
+                }
 
                 if (remoteRecord == null) {
                     _childState.update {
@@ -689,13 +723,7 @@ class BoardSharingManager(
                     return@withLock ChildBoardSyncStatus.ALREADY_UP_TO_DATE
                 }
 
-                val isNewerAvailable = !localExists ||
-                    applied == null ||
-                    remoteRecord.revision > applied.appliedRevision ||
-                    (remoteRecord.revision == applied.appliedRevision &&
-                        remoteRecord.publicationId != applied.appliedPublicationId)
-
-                if (isNewerAvailable) {
+                if (isNewer(remoteRecord)) {
                     val availMsg = resolveLocalizedString(R.string.child_board_update_available)
                     _childState.update {
                         it.copy(
@@ -751,6 +779,11 @@ class BoardSharingManager(
         onCommitStepForTest: (suspend () -> Unit)? = null,
     ): ChildBoardUpdateOutcome = withContext(ioDispatcher) {
         childUpdateMutex.withLock {
+            if (!canUseChildUpdates) {
+                return@withLock ChildBoardUpdateOutcome.Failed(
+                    resolveLocalizedString(R.string.child_board_family_required),
+                )
+            }
             val folderUriStr = settingsRepository.childSharedFolderUriFlow.first()
             val assignedProfileId = settingsRepository.childAssignedProfileIdFlow.first()
             if (folderUriStr.isNullOrBlank() || assignedProfileId.isNullOrBlank()) {
@@ -845,6 +878,11 @@ class BoardSharingManager(
 
                 downloadInterceptorForTest?.invoke(tempDownloadFile)
 
+                if (!canUseChildUpdates) {
+                    return@withLock ChildBoardUpdateOutcome.Failed(
+                        resolveLocalizedString(R.string.child_board_family_required),
+                    )
+                }
                 val updatedProfile = scopedProfilePackageService.applyPublishedProfileScoped(
                     archiveFile = tempDownloadFile,
                     expectedRecord = remoteRecord,
@@ -1153,6 +1191,7 @@ class BoardSharingManager(
 
     companion object {
         private const val TAG = "BoardSharingManager"
+        private val MANUAL_REFRESH_RETRY_DELAYS_MS = listOf(750L, 1_500L, 3_000L)
         const val MAX_PUBLISHED_ARCHIVES_PER_PROFILE = 2
     }
 }

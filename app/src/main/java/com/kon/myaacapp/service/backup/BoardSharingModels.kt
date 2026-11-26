@@ -84,6 +84,7 @@ data class PublishedBoardSummary(
 )
 
 enum class ChildBoardSyncStatus {
+    SUBSCRIPTION_REQUIRED,
     NOT_CONFIGURED,
     IDLE,
     CHECKING,

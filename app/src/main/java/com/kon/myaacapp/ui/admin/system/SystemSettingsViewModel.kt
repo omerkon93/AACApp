@@ -582,6 +582,7 @@ class SystemSettingsViewModel(
             }
 
             is SystemSettingsAction.PromptRestoreSnapshot -> {
+                if (!hasBackupEntitlement) return
                 operationState.update { currentState ->
                     currentState.copy(pendingRestoreSnapshot = action.snapshot)
                 }
@@ -598,8 +599,9 @@ class SystemSettingsViewModel(
                 operationState.update { currentState ->
                     currentState.copy(pendingRestoreSnapshot = null)
                 }
-                if (snapshot != null) {
+                if (snapshot != null && hasBackupEntitlement) {
                     viewModelScope.launch {
+                        if (!hasBackupEntitlement) return@launch
                         val isCloudDownloaded = snapshot.file.absolutePath ==
                             googleDriveBackupManager?.state?.value?.downloadedSnapshot?.file?.absolutePath
                         val isSharedFolderDownloaded = snapshot.file.absolutePath ==
@@ -821,7 +823,8 @@ class SystemSettingsViewModel(
             }
 
             SystemSettingsAction.ConnectChildSharedFolderClicked -> {
-                val intent = boardSharingManager?.getChildReadOnlyFolderIntent() ?: return
+                if (boardSharingManager?.canUseChildUpdates != true) return
+                val intent = boardSharingManager.getChildReadOnlyFolderIntent()
                 emitEffect(SystemSettingsEffect.LaunchChildReadOnlyFolderPicker(intent))
             }
 
@@ -1127,6 +1130,9 @@ class SystemSettingsViewModel(
             }
         }
     }
+
+    private val hasBackupEntitlement: Boolean
+        get() = familyEntitlementProvider?.currentEntitlement()?.hasFamilyEntitlement == true
 
     private fun requestBackupDestination() {
         if (!state.value.canRunBackupOperation) {

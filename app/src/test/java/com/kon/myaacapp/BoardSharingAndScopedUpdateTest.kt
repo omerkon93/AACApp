@@ -156,7 +156,7 @@ class BoardSharingAndScopedUpdateTest {
                     cloudFolder = cloudFolder,
                     scope = scope,
                     initialRole = AppActorRole.CAREGIVER,
-                    hasFamily = false,
+                    hasFamily = true,
                 )
                 val siblingProfile = UserProfile(
                     profileId = "sibling_dan_id",
@@ -297,7 +297,7 @@ class BoardSharingAndScopedUpdateTest {
                     cloudFolder = cloudFolder,
                     scope = scope,
                     initialRole = AppActorRole.CAREGIVER,
-                    hasFamily = false,
+                    hasFamily = true,
                 )
                 val originalChildProfile = UserProfile(
                     profileId = "assigned_noa_id",
@@ -358,7 +358,7 @@ class BoardSharingAndScopedUpdateTest {
                     cloudFolder = cloudFolder,
                     scope = scope,
                     initialRole = AppActorRole.CAREGIVER,
-                    hasFamily = false,
+                    hasFamily = true,
                 )
                 child.boardSharingManager.onChildFolderSelected(folderUri).getOrThrow()
                 child.boardSharingManager.assignChildProfile("child_safe_id", "Maya").getOrThrow()
@@ -462,7 +462,7 @@ class BoardSharingAndScopedUpdateTest {
                     cloudFolder = cloudFolder,
                     scope = scope,
                     initialRole = AppActorRole.CAREGIVER,
-                    hasFamily = false,
+                    hasFamily = true,
                 )
                 child.boardSharingManager.onChildFolderSelected(folderUri).getOrThrow()
                 child.boardSharingManager.assignChildProfile("child_repeat_id", "ori").getOrThrow()

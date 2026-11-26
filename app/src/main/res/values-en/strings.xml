@@ -47,8 +47,7 @@
     <string name="female">Female</string>
     <string name="backup_and_restore">Manual profile backup files</string>
     <string name="backup_failed">Couldn’t save profiles</string>
-    <string name="save_backup_locally">Save full backup file</string>
-    <string name="share_backup">Share full backup file</string>
+    <string name="share_backup">Share all profiles</string>
     <string name="import_backup">Restore all profiles from a file</string>
     <string name="backup_file_hint">Choose a full backup ZIP from MyAACApp.</string>
     <string name="export_success">Profiles saved</string>
@@ -522,4 +521,6 @@
     <string name="system_restore_all_confirm_title">Restore all profiles?</string>
     <string name="system_restore_all_confirm_message">Restoring “%1$s” replaces the current profiles and boards on this device.</string>
     <string name="system_restore_all_profiles">Restore all profiles</string>
+    <string name="system_family_plus_access_title">Family Plus</string>
+    <string name="child_board_family_required">An active Family Plus subscription is required to update the child’s board.</string>
 </resources>

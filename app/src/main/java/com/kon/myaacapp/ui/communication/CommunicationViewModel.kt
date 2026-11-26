@@ -242,7 +242,11 @@ class CommunicationViewModel(
         }
 
     private val childBoardStateFlow =
-        boardSharingManager?.childState ?: MutableStateFlow(ChildBoardUiState())
+        boardSharingManager?.let { sharing ->
+            combine(sharing.childState, sharing.familyEntitlementState) { childBoard, entitlement ->
+                if (entitlement.hasFamilyEntitlement) childBoard else ChildBoardUiState()
+            }
+        } ?: MutableStateFlow(ChildBoardUiState())
 
     val state: StateFlow<CommunicationState> =
         combine(
@@ -346,7 +350,7 @@ class CommunicationViewModel(
 
         boardSharingManager?.let { sharing ->
             viewModelScope.launch {
-                sharing.childState
+                childBoardStateFlow
                     .map { it.folderUri to it.assignedProfileId }
                     .distinctUntilChanged()
                     .collect { (folderUri, assignedProfileId) ->
@@ -362,7 +366,7 @@ class CommunicationViewModel(
 
     suspend fun checkForBoardUpdate(reportAccessError: Boolean = true) {
         val sharing = boardSharingManager ?: return
-        if (sharing.childState.value.isSetupComplete) {
+        if (sharing.canUseChildUpdates && sharing.childState.value.isSetupComplete) {
             sharing.checkChildUpdateAvailability(reportAccessError)
         }
     }
@@ -415,9 +419,11 @@ class CommunicationViewModel(
             }
 
             CommunicationAction.RefreshBoardUpdatesClicked -> {
+                val sharing = boardSharingManager ?: return
+                if (!sharing.canUseChildUpdates || !sharing.childState.value.isSetupComplete) return
                 if (manualBoardRefresh?.isActive == true) return
                 manualBoardRefresh = viewModelScope.launch {
-                    checkForBoardUpdate(reportAccessError = false)
+                    sharing.refreshChildUpdateAvailability()
                 }
             }
 

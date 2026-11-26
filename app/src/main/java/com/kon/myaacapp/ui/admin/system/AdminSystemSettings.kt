@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -85,6 +84,7 @@ fun AdminSystemSettings(
     onAction: (SystemSettingsAction) -> Unit,
 ) {
     var showBackupStorageSetup by rememberSaveable { mutableStateOf(false) }
+    var showShareAllProfiles by rememberSaveable { mutableStateOf(false) }
     var exportProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     var showRestoreBackupPicker by rememberSaveable { mutableStateOf(false) }
     var driveTutorial by rememberSaveable { mutableStateOf<AdminTutorial?>(null) }
@@ -377,12 +377,36 @@ fun AdminSystemSettings(
         )
     }
 
+    if (showShareAllProfiles) {
+        ProfileFileExportDialog(
+            title = stringResource(R.string.share_backup),
+            canExport = state.canRunBackupOperation,
+            onDismiss = { showShareAllProfiles = false },
+            onShare = {
+                showShareAllProfiles = false
+                onExportClick()
+            },
+            onSave = {
+                showShareAllProfiles = false
+                onSaveBackupClick()
+            },
+        )
+    }
+
     exportProfileId?.let { selectedId ->
-        val canExport = !state.isBusy && state.availableProfiles.any { it.profileId == selectedId }
-        AlertDialog(
-            onDismissRequest = { exportProfileId = null },
-            title = { Text(stringResource(R.string.board_sharing_export_profile_button)) },
-            text = {
+        ProfileFileExportDialog(
+            title = stringResource(R.string.board_sharing_export_profile_button),
+            canExport = !state.isBusy && state.availableProfiles.any { it.profileId == selectedId },
+            onDismiss = { exportProfileId = null },
+            onShare = {
+                exportProfileId = null
+                onAction(SystemSettingsAction.ExportSelectedProfileClicked(selectedId, share = true))
+            },
+            onSave = {
+                exportProfileId = null
+                onAction(SystemSettingsAction.ExportSelectedProfileClicked(selectedId, share = false))
+            },
+            content = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     state.availableProfiles.forEach { profile ->
                         FilterChip(
@@ -394,37 +418,10 @@ fun AdminSystemSettings(
                     }
                 }
             },
-            confirmButton = {
-                Row {
-                    TextButton(
-                        onClick = {
-                            exportProfileId = null
-                            onAction(SystemSettingsAction.ExportSelectedProfileClicked(selectedId, share = true))
-                        },
-                        enabled = canExport,
-                    ) {
-                        Text(stringResource(R.string.system_share_profile_file))
-                    }
-                    TextButton(
-                        onClick = {
-                            exportProfileId = null
-                            onAction(SystemSettingsAction.ExportSelectedProfileClicked(selectedId, share = false))
-                        },
-                        enabled = canExport,
-                    ) {
-                        Text(stringResource(R.string.system_save_profile_file))
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { exportProfileId = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
         )
     }
 
-    if (showRestoreBackupPicker) {
+    if (state.hasFamilyEntitlement && showRestoreBackupPicker) {
         val bidi = BidiFormatter.getInstance(LocalLayoutDirection.current == LayoutDirection.Rtl)
         AlertDialog(
             onDismissRequest = { showRestoreBackupPicker = false },
@@ -494,7 +491,7 @@ fun AdminSystemSettings(
         )
     }
 
-    val restoreSnapshot = state.pendingRestoreSnapshot
+    val restoreSnapshot = state.pendingRestoreSnapshot.takeIf { state.hasFamilyEntitlement }
     if (restoreSnapshot != null) {
         val bidi = BidiFormatter.getInstance(LocalLayoutDirection.current == LayoutDirection.Rtl)
         AlertDialog(
@@ -738,88 +735,6 @@ fun AdminSystemSettings(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.reset_to_default))
                 }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-        ) {
-            val bidi = BidiFormatter.getInstance(LocalLayoutDirection.current == LayoutDirection.Rtl)
-            val latestSnapshot = state.autoBackupSnapshots.firstOrNull()
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.profile_backups_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-
-                Text(
-                    text = when {
-                        latestSnapshot != null -> stringResource(
-                            R.string.backups_last_saved,
-                            bidi.unicodeWrap(latestSnapshot.formattedTimestamp, TextDirectionHeuristics.LTR),
-                        )
-                        !state.hasFamilyEntitlement -> stringResource(R.string.auto_backup_family_required)
-                        else -> stringResource(R.string.backups_none_yet)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                if (state.isAutoBackingUp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.auto_backup_backing_up),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-
-                if (state.isAutoRestoring) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.auto_backup_restoring),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-
-                if (state.isAutoBackupLastSuccess == false && !state.autoBackupLastMessage.isNullOrBlank()) {
-                    Text(
-                        text = state.autoBackupLastMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-
-                Button(
-                    onClick = { showRestoreBackupPicker = true },
-                    enabled = !state.isBusy && state.autoBackupSnapshots.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Icon(Icons.Default.Restore, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.backups_restore_button))
-                }
 
                 if (state.isDebugBuild) {
                     HorizontalDivider(
@@ -850,11 +765,96 @@ fun AdminSystemSettings(
             }
         }
 
-        FamilyPlusBoardSharingCard(
-            state = state,
-            onAction = onAction,
-            onOpenFolderSetup = { showBackupStorageSetup = true },
-        )
+        if (state.hasFamilyEntitlement) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                val bidi = BidiFormatter.getInstance(LocalLayoutDirection.current == LayoutDirection.Rtl)
+                val latestSnapshot = state.autoBackupSnapshots.firstOrNull()
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.profile_backups_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+
+                    Text(
+                        text = when {
+                            latestSnapshot != null -> stringResource(
+                                R.string.backups_last_saved,
+                                bidi.unicodeWrap(latestSnapshot.formattedTimestamp, TextDirectionHeuristics.LTR),
+                            )
+                            else -> stringResource(R.string.backups_none_yet)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    if (state.isAutoBackingUp) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.auto_backup_backing_up),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+
+                    if (state.isAutoRestoring) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.auto_backup_restoring),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+
+                    if (state.isAutoBackupLastSuccess == false && !state.autoBackupLastMessage.isNullOrBlank()) {
+                        Text(
+                            text = state.autoBackupLastMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    Button(
+                        onClick = { showRestoreBackupPicker = true },
+                        enabled = !state.isBusy && state.autoBackupSnapshots.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(Icons.Default.Restore, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.backups_restore_button))
+                    }
+                }
+            }
+        }
+
+        if (state.hasFamilyEntitlement || (state.isSeatBackendConfigured && state.isCaregiverIdentityConfigured)) {
+            FamilyPlusBoardSharingCard(
+                state = state,
+                onAction = onAction,
+                onOpenFolderSetup = { showBackupStorageSetup = true },
+            )
+        }
 
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -870,21 +870,7 @@ fun AdminSystemSettings(
                         style = MaterialTheme.typography.titleSmall,
                     )
                     OutlinedButton(
-                        onClick = onSaveBackupClick,
-                        enabled = state.canRunBackupOperation,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Save,
-                            contentDescription = null,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = stringResource(R.string.save_backup_locally))
-                    }
-
-                    OutlinedButton(
-                        onClick = onExportClick,
+                        onClick = { showShareAllProfiles = true },
                         enabled = state.canRunBackupOperation,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -958,6 +944,37 @@ fun AdminSystemSettings(
 
         Spacer(modifier = Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun ProfileFileExportDialog(
+    title: String,
+    canExport: Boolean,
+    onDismiss: () -> Unit,
+    onShare: () -> Unit,
+    onSave: () -> Unit,
+    content: (@Composable () -> Unit)? = null,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = content,
+        confirmButton = {
+            Row {
+                TextButton(onClick = onShare, enabled = canExport) {
+                    Text(stringResource(R.string.system_share_profile_file))
+                }
+                TextButton(onClick = onSave, enabled = canExport) {
+                    Text(stringResource(R.string.system_save_profile_file))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -1037,7 +1054,10 @@ private fun FamilyPlusBoardSharingCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = stringResource(R.string.board_sharing_section_title),
+                text = stringResource(
+                    if (state.hasFamilyEntitlement) R.string.board_sharing_section_title
+                    else R.string.system_family_plus_access_title,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -1048,329 +1068,227 @@ private fun FamilyPlusBoardSharingCard(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            SettingsDisclosure(
-                title = stringResource(R.string.board_sharing_caregiver_heading),
-                summary = when {
-                    !state.isSharedFolderConfigured && state.isSharedFolderAccessRevoked ->
-                        stringResource(R.string.system_reconnect_folder)
-                    !state.isSharedFolderConfigured ->
-                        stringResource(R.string.board_sharing_connect_folder)
-                    else -> selectedPublishProfileName ?: state.sharedFolderDisplayName
-                },
-            ) {
-                if (!state.isSharedFolderConfigured) {
-                    if (!state.hasFamilyEntitlement) {
-                        Text(
-                            text = stringResource(R.string.board_sharing_family_required),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    } else if (state.isSharedFolderAccessRevoked) {
-                        Text(
-                            text = stringResource(R.string.shared_folder_error_revoked),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
+            if (state.hasFamilyEntitlement) {
+                SettingsDisclosure(
+                    title = stringResource(R.string.board_sharing_caregiver_heading),
+                    summary = when {
+                        !state.isSharedFolderConfigured && state.isSharedFolderAccessRevoked ->
+                            stringResource(R.string.system_reconnect_folder)
+                        !state.isSharedFolderConfigured ->
+                            stringResource(R.string.board_sharing_connect_folder)
+                        else -> selectedPublishProfileName ?: state.sharedFolderDisplayName
+                    },
+                ) {
+                    if (!state.isSharedFolderConfigured) {
+                        if (state.isSharedFolderAccessRevoked) {
+                            Text(
+                                text = stringResource(R.string.shared_folder_error_revoked),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.board_sharing_publish_folder_required),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        Button(
+                            onClick = { onAction(SystemSettingsAction.ChooseSharedFolderClicked) },
+                            enabled = !state.isBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.board_sharing_connect_folder))
+                        }
+
+                        if (state.canUseSharedFolder) {
+                            TextButton(
+                                onClick = onOpenFolderSetup,
+                                enabled = !state.isBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.shared_folder_setup_title))
+                            }
+                        }
+
+                        if (state.sharedFolderErrorMessage != null) {
+                            Text(
+                                text = state.sharedFolderErrorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     } else {
-                        Text(
-                            text = stringResource(R.string.board_sharing_publish_folder_required),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                        if (state.availableProfiles.isNotEmpty()) {
+                            Text(
+                                text = stringResource(R.string.board_sharing_select_profile_to_publish),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                state.availableProfiles.forEach { profile ->
+                                    FilterChip(
+                                        selected = state.selectedPublishProfileId == profile.profileId,
+                                        onClick = {
+                                            onAction(SystemSettingsAction.SelectProfileToPublish(profile.profileId))
+                                        },
+                                        label = { Text(profile.profileName) },
+                                        enabled = !state.isBusy,
+                                    )
+                                }
+                            }
+                        }
 
-                    Button(
-                        onClick = { onAction(SystemSettingsAction.ChooseSharedFolderClicked) },
-                        enabled = !state.isBusy && state.hasFamilyEntitlement,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.board_sharing_connect_folder))
-                    }
+                        Button(
+                            onClick = { onAction(SystemSettingsAction.PublishSelectedBoardClicked) },
+                            enabled = !state.isBusy &&
+                                state.selectedPublishProfileId != null,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            if (state.isPublishingBoard) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.board_sharing_publishing))
+                            } else {
+                                Icon(Icons.Default.CloudUpload, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.board_sharing_publish_button))
+                            }
+                        }
 
-                    if (state.canUseSharedFolder) {
+                        val selectedPublication = state.selectedPublishProfileId?.let {
+                            state.publishedBoardsByProfile[it]
+                        }
+                        val selectedRev = selectedPublication?.revision
+                            ?: state.selectedPublishProfileId?.let {
+                                state.publishedRevisionsByProfile[it]
+                            }
+
+                        if (selectedPublication != null) {
+                            val formattedPubTime = remember(selectedPublication.publishedAtEpochMs) {
+                                SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                                    .format(Date(selectedPublication.publishedAtEpochMs))
+                            }
+                            Text(
+                                text = stringResource(
+                                    R.string.board_sharing_last_published_at_revision,
+                                    bidi.unicodeWrap(formattedPubTime, TextDirectionHeuristics.LTR),
+                                    selectedPublication.revision,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else if (selectedRev != null) {
+                            Text(
+                                text = stringResource(R.string.board_sharing_last_published_revision, selectedRev),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
                         TextButton(
                             onClick = onOpenFolderSetup,
                             enabled = !state.isBusy,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(stringResource(R.string.shared_folder_setup_title))
+                            Icon(Icons.Default.FolderOpen, contentDescription = null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.shared_folder_setup_manage))
                         }
-                    }
-
-                    if (state.sharedFolderErrorMessage != null) {
-                        Text(
-                            text = state.sharedFolderErrorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                } else {
-                    if (state.availableProfiles.isNotEmpty()) {
-                        Text(
-                            text = stringResource(R.string.board_sharing_select_profile_to_publish),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            state.availableProfiles.forEach { profile ->
-                                FilterChip(
-                                    selected = state.selectedPublishProfileId == profile.profileId,
-                                    onClick = {
-                                        onAction(SystemSettingsAction.SelectProfileToPublish(profile.profileId))
-                                    },
-                                    label = { Text(profile.profileName) },
-                                    enabled = !state.isBusy,
-                                )
-                            }
-                        }
-                    }
-
-                    Button(
-                        onClick = { onAction(SystemSettingsAction.PublishSelectedBoardClicked) },
-                        enabled = !state.isBusy &&
-                            state.hasFamilyEntitlement &&
-                            state.selectedPublishProfileId != null,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        if (state.isPublishingBoard) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.board_sharing_publishing))
-                        } else {
-                            Icon(Icons.Default.CloudUpload, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.board_sharing_publish_button))
-                        }
-                    }
-
-                    val selectedPublication = state.selectedPublishProfileId?.let {
-                        state.publishedBoardsByProfile[it]
-                    }
-                    val selectedRev = selectedPublication?.revision
-                        ?: state.selectedPublishProfileId?.let {
-                            state.publishedRevisionsByProfile[it]
-                        }
-
-                    if (selectedPublication != null) {
-                        val formattedPubTime = remember(selectedPublication.publishedAtEpochMs) {
-                            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-                                .format(Date(selectedPublication.publishedAtEpochMs))
-                        }
-                        Text(
-                            text = stringResource(
-                                R.string.board_sharing_last_published_at_revision,
-                                bidi.unicodeWrap(formattedPubTime, TextDirectionHeuristics.LTR),
-                                selectedPublication.revision,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else if (selectedRev != null) {
-                        Text(
-                            text = stringResource(R.string.board_sharing_last_published_revision, selectedRev),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    TextButton(
-                        onClick = onOpenFolderSetup,
-                        enabled = !state.isBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.shared_folder_setup_manage))
                     }
                 }
-            }
 
-            HorizontalDivider()
+                HorizontalDivider()
 
-            val isChildFolderReady = !state.childSharedFolderUri.isNullOrBlank() &&
-                !state.isChildSharedFolderAccessRevoked
-            val isChildConfigured = isChildFolderReady &&
-                !state.childAssignedProfileId.isNullOrBlank()
+                val isChildFolderReady = !state.childSharedFolderUri.isNullOrBlank() &&
+                    !state.isChildSharedFolderAccessRevoked
+                val isChildConfigured = isChildFolderReady && !state.childAssignedProfileId.isNullOrBlank()
 
-            SettingsDisclosure(
-                title = stringResource(R.string.board_sharing_child_setup_heading),
-                summary = when {
-                    state.isChildSharedFolderAccessRevoked -> stringResource(R.string.system_reconnect_folder)
-                    state.childSharedFolderUri.isNullOrBlank() ->
-                        stringResource(R.string.board_sharing_child_connect_folder)
-                    state.childAssignedProfileId.isNullOrBlank() ->
-                        stringResource(R.string.board_sharing_child_no_profile_assigned)
-                    else -> stringResource(
-                        R.string.board_sharing_child_assigned_profile_value,
-                        state.childAssignedProfileName ?: state.childAssignedProfileId,
-                    )
-                },
-            ) {
-                if (!isChildFolderReady) {
-                    Text(
-                        text = if (state.isChildSharedFolderAccessRevoked) {
-                            stringResource(R.string.child_board_access_revoked)
-                        } else {
-                            stringResource(R.string.board_sharing_child_connect_prompt)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (state.isChildSharedFolderAccessRevoked) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
+                SettingsDisclosure(
+                    title = stringResource(R.string.board_sharing_child_setup_heading),
+                    summary = when {
+                        state.isChildSharedFolderAccessRevoked -> stringResource(R.string.system_reconnect_folder)
+                        state.childSharedFolderUri.isNullOrBlank() ->
+                            stringResource(R.string.board_sharing_child_connect_folder)
+                        state.childAssignedProfileId.isNullOrBlank() ->
+                            stringResource(R.string.board_sharing_child_no_profile_assigned)
+                        else -> stringResource(
+                            R.string.board_sharing_child_assigned_profile_value,
+                            state.childAssignedProfileName ?: state.childAssignedProfileId,
+                        )
+                    },
+                ) {
+                    if (!isChildFolderReady) {
+                        Text(
+                            text = if (state.isChildSharedFolderAccessRevoked) {
+                                stringResource(R.string.child_board_access_revoked)
+                            } else {
+                                stringResource(R.string.board_sharing_child_connect_prompt)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.isChildSharedFolderAccessRevoked) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
 
-                    if (!state.childAssignedProfileId.isNullOrBlank()) {
+                        if (!state.childAssignedProfileId.isNullOrBlank()) {
+                            Text(
+                                text = stringResource(
+                                    R.string.board_sharing_child_assigned_profile_value,
+                                    state.childAssignedProfileName ?: state.childAssignedProfileId,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+
+                        Button(
+                            onClick = { onAction(SystemSettingsAction.ConnectChildSharedFolderClicked) },
+                            enabled = !state.isBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.board_sharing_child_connect_folder))
+                        }
+
+                        if (!state.childSharedFolderUri.isNullOrBlank() || !state.childAssignedProfileId.isNullOrBlank()) {
+                            TextButton(
+                                onClick = { onAction(SystemSettingsAction.ClearChildSetupClicked) },
+                                enabled = !state.isBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            ) {
+                                Text(stringResource(R.string.board_sharing_child_disconnect_setup))
+                            }
+                        }
+                    } else if (!isChildConfigured) {
                         Text(
                             text = stringResource(
-                                R.string.board_sharing_child_assigned_profile_value,
-                                state.childAssignedProfileName ?: state.childAssignedProfileId,
+                                R.string.board_sharing_child_folder_connected,
+                                state.childSharedFolderDisplayName ?: state.childSharedFolderUri,
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-
-                    Button(
-                        onClick = { onAction(SystemSettingsAction.ConnectChildSharedFolderClicked) },
-                        enabled = !state.isBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.board_sharing_child_connect_folder))
-                    }
-
-                    if (!state.childSharedFolderUri.isNullOrBlank() || !state.childAssignedProfileId.isNullOrBlank()) {
-                        TextButton(
-                            onClick = { onAction(SystemSettingsAction.ClearChildSetupClicked) },
-                            enabled = !state.isBusy,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        ) {
-                            Text(stringResource(R.string.board_sharing_child_disconnect_setup))
-                        }
-                    }
-                } else if (!isChildConfigured) {
-                    Text(
-                        text = stringResource(
-                            R.string.board_sharing_child_folder_connected,
-                            state.childSharedFolderDisplayName ?: state.childSharedFolderUri,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-
-                    if (publishedChildProfiles.isNotEmpty()) {
-                        Text(
-                            text = stringResource(R.string.board_sharing_child_assign_profile_label),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            publishedChildProfiles.forEach { candidate ->
-                                FilterChip(
-                                    selected = false,
-                                    onClick = {
-                                        onAction(
-                                            SystemSettingsAction.AssignChildProfileSelected(
-                                                profileId = candidate.profileId,
-                                                profileName = candidate.profileName,
-                                            ),
-                                        )
-                                    },
-                                    label = { Text(candidate.profileName) },
-                                    enabled = !state.isBusy,
-                                )
-                            }
-                        }
-                    } else {
-                        Text(
-                            text = stringResource(R.string.board_sharing_child_no_published_boards),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    TextButton(
-                        onClick = { onAction(SystemSettingsAction.RefreshChildFolderBoardsClicked) },
-                        enabled = !state.isBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.board_sharing_child_refresh_folder_profiles))
-                    }
-
-                    OutlinedButton(
-                        onClick = { onAction(SystemSettingsAction.ConnectChildSharedFolderClicked) },
-                        enabled = !state.isBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Icon(Icons.Default.FolderOpen, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.system_change_folder))
-                    }
-
-                    TextButton(
-                        onClick = { onAction(SystemSettingsAction.ClearChildSetupClicked) },
-                        enabled = !state.isBusy,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) {
-                        Text(stringResource(R.string.board_sharing_child_disconnect_setup))
-                    }
-                } else {
-                    Text(
-                        text = stringResource(
-                            R.string.board_sharing_child_assigned_profile_value,
-                            state.childAssignedProfileName ?: state.childAssignedProfileId.orEmpty(),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-
-                    Text(
-                        text = stringResource(R.string.board_sharing_child_setup_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
-                    SettingsDisclosure(
-                        title = stringResource(R.string.board_sharing_child_manage_setup),
-                        summary = state.childSharedFolderDisplayName,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.board_sharing_child_folder_connected,
-                                state.childSharedFolderDisplayName ?: state.childSharedFolderUri.orEmpty(),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
 
                         if (publishedChildProfiles.isNotEmpty()) {
@@ -1387,7 +1305,7 @@ private fun FamilyPlusBoardSharingCard(
                             ) {
                                 publishedChildProfiles.forEach { candidate ->
                                     FilterChip(
-                                        selected = state.childAssignedProfileId == candidate.profileId,
+                                        selected = false,
                                         onClick = {
                                             onAction(
                                                 SystemSettingsAction.AssignChildProfileSelected(
@@ -1438,12 +1356,108 @@ private fun FamilyPlusBoardSharingCard(
                         ) {
                             Text(stringResource(R.string.board_sharing_child_disconnect_setup))
                         }
+                    } else {
+                        Text(
+                            text = stringResource(
+                                R.string.board_sharing_child_assigned_profile_value,
+                                state.childAssignedProfileName ?: state.childAssignedProfileId.orEmpty(),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+
+                        Text(
+                            text = stringResource(R.string.board_sharing_child_setup_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        SettingsDisclosure(
+                            title = stringResource(R.string.board_sharing_child_manage_setup),
+                            summary = state.childSharedFolderDisplayName,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.board_sharing_child_folder_connected,
+                                    state.childSharedFolderDisplayName ?: state.childSharedFolderUri.orEmpty(),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            if (publishedChildProfiles.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.board_sharing_child_assign_profile_label),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    publishedChildProfiles.forEach { candidate ->
+                                        FilterChip(
+                                            selected = state.childAssignedProfileId == candidate.profileId,
+                                            onClick = {
+                                                onAction(
+                                                    SystemSettingsAction.AssignChildProfileSelected(
+                                                        profileId = candidate.profileId,
+                                                        profileName = candidate.profileName,
+                                                    ),
+                                                )
+                                            },
+                                            label = { Text(candidate.profileName) },
+                                            enabled = !state.isBusy,
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.board_sharing_child_no_published_boards),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            TextButton(
+                                onClick = { onAction(SystemSettingsAction.RefreshChildFolderBoardsClicked) },
+                                enabled = !state.isBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.board_sharing_child_refresh_folder_profiles))
+                            }
+
+                            OutlinedButton(
+                                onClick = { onAction(SystemSettingsAction.ConnectChildSharedFolderClicked) },
+                                enabled = !state.isBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.system_change_folder))
+                            }
+
+                            TextButton(
+                                onClick = { onAction(SystemSettingsAction.ClearChildSetupClicked) },
+                                enabled = !state.isBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            ) {
+                                Text(stringResource(R.string.board_sharing_child_disconnect_setup))
+                            }
+                        }
                     }
                 }
             }
 
             if (invitationsAvailable) {
-                HorizontalDivider()
+                if (state.hasFamilyEntitlement) HorizontalDivider()
 
                 SettingsDisclosure(
                     title = stringResource(R.string.caregiver_seat_section_heading),

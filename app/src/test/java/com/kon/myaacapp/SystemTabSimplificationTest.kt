@@ -417,7 +417,7 @@ class SystemTabSimplificationTest {
                 name = "child_sub",
                 cloud = cloud,
                 dataStore = childDs,
-                hasFamily = false,
+                hasFamily = true,
                 editDebounceMs = 60L,
                 startupReadyInitially = true,
             )
