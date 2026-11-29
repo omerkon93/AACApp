@@ -123,6 +123,7 @@ data class ChildBoardUiState(
     val folderUri: String? = null,
     val folderDisplayName: String? = null,
     val isAccessRevoked: Boolean = false,
+    val isSignInRequired: Boolean = false,
     val assignedProfileId: String? = null,
     val assignedProfileName: String? = null,
     val appliedRevision: Long? = null,

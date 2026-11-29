@@ -2,6 +2,9 @@ package com.kon.myaacapp.ui.admin.system
 
 import android.net.Uri
 import com.kon.myaacapp.domain.service.Gender
+import com.kon.myaacapp.service.backup.onedrive.OneDriveBrowseTab
+import com.kon.myaacapp.service.backup.onedrive.OneDriveFolderItem
+import com.kon.myaacapp.service.backup.onedrive.OneDrivePickerTarget
 
 sealed interface SystemSettingsAction {
 
@@ -170,4 +173,41 @@ sealed interface SystemSettingsAction {
     ) : SystemSettingsAction
 
     data object RemoveSecondCaregiverClicked : SystemSettingsAction
+
+    // Microsoft OneDrive Folder Picker
+    data class OpenOneDrivePickerClicked(
+        val target: OneDrivePickerTarget,
+    ) : SystemSettingsAction
+
+    data object DismissOneDrivePicker : SystemSettingsAction
+
+    data object StartOneDriveSignInClicked : SystemSettingsAction
+
+    data object SignOutOneDriveClicked : SystemSettingsAction
+
+    data class SelectOneDrivePickerTab(
+        val tab: OneDriveBrowseTab,
+    ) : SystemSettingsAction
+
+    data class OpenOneDriveSubfolder(
+        val folder: OneDriveFolderItem,
+    ) : SystemSettingsAction
+
+    data object NavigateUpOneDrivePicker : SystemSettingsAction
+
+    data object RefreshOneDrivePicker : SystemSettingsAction
+
+    data class UpdateOneDriveNewFolderName(
+        val name: String,
+    ) : SystemSettingsAction
+
+    data object CreateOneDriveSubfolderClicked : SystemSettingsAction
+
+    data class UpdateOneDriveShareLink(
+        val link: String,
+    ) : SystemSettingsAction
+
+    data object ResolveOneDriveShareLinkClicked : SystemSettingsAction
+
+    data object ConfirmCurrentOneDriveFolderClicked : SystemSettingsAction
 }

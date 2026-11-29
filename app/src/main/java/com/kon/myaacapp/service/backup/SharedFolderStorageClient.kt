@@ -18,7 +18,7 @@ data class SharedFolderEntry(
     val lastModifiedEpochMs: Long,
 )
 
-class SharedFolderAccessRevokedException(
+open class SharedFolderAccessRevokedException(
     message: String,
     cause: Throwable? = null,
 ) : IOException(message, cause)
@@ -30,6 +30,7 @@ interface SharedFolderStorageClient {
     suspend fun hasPersistedPermission(treeUri: Uri): Boolean
     suspend fun hasPersistedPermission(treeUri: Uri, writeRequired: Boolean): Boolean =
         hasPersistedPermission(treeUri)
+    suspend fun isSignInRequired(treeUri: Uri, writeRequired: Boolean = true): Boolean = false
     suspend fun getFolderDisplayName(treeUri: Uri): Result<String>
     suspend fun refreshFolder(treeUri: Uri): Boolean
     suspend fun listFiles(treeUri: Uri): Result<List<SharedFolderEntry>>
@@ -342,4 +343,87 @@ class SafSharedFolderStorageClient(
         }
         allDeleted
     }
+}
+
+/**
+ * Routes `onedrive://` URIs to [oneDriveClient] (Microsoft Graph) while keeping Android SAF
+ * (`content://`) folder operations backed by [safClient].
+ */
+class CompositeSharedFolderStorageClient(
+    private val safClient: SharedFolderStorageClient,
+    private val oneDriveClient: SharedFolderStorageClient,
+) : SharedFolderStorageClient {
+
+    private fun delegateFor(treeUri: Uri): SharedFolderStorageClient {
+        return if (com.kon.myaacapp.service.backup.onedrive.OneDriveFolderRef.isOneDriveUri(treeUri)) {
+            oneDriveClient
+        } else {
+            safClient
+        }
+    }
+
+    override suspend fun takePersistableFolderPermission(treeUri: Uri): Result<String> =
+        delegateFor(treeUri).takePersistableFolderPermission(treeUri)
+
+    override suspend fun takePersistableFolderPermission(
+        treeUri: Uri,
+        writeRequired: Boolean,
+    ): Result<String> = delegateFor(treeUri).takePersistableFolderPermission(treeUri, writeRequired)
+
+    override suspend fun hasPersistedPermission(treeUri: Uri): Boolean =
+        delegateFor(treeUri).hasPersistedPermission(treeUri)
+
+    override suspend fun hasPersistedPermission(
+        treeUri: Uri,
+        writeRequired: Boolean,
+    ): Boolean = delegateFor(treeUri).hasPersistedPermission(treeUri, writeRequired)
+
+    override suspend fun isSignInRequired(
+        treeUri: Uri,
+        writeRequired: Boolean,
+    ): Boolean = delegateFor(treeUri).isSignInRequired(treeUri, writeRequired)
+
+    override suspend fun getFolderDisplayName(treeUri: Uri): Result<String> =
+        delegateFor(treeUri).getFolderDisplayName(treeUri)
+
+    override suspend fun refreshFolder(treeUri: Uri): Boolean =
+        delegateFor(treeUri).refreshFolder(treeUri)
+
+    override suspend fun listFiles(treeUri: Uri): Result<List<SharedFolderEntry>> =
+        delegateFor(treeUri).listFiles(treeUri)
+
+    override suspend fun writeFileFromLocal(
+        treeUri: Uri,
+        fileName: String,
+        mimeType: String,
+        sourceFile: File,
+    ): Result<SharedFolderEntry> =
+        delegateFor(treeUri).writeFileFromLocal(treeUri, fileName, mimeType, sourceFile)
+
+    override suspend fun writeTextFile(
+        treeUri: Uri,
+        fileName: String,
+        mimeType: String,
+        content: String,
+    ): Result<SharedFolderEntry> =
+        delegateFor(treeUri).writeTextFile(treeUri, fileName, mimeType, content)
+
+    override suspend fun readFileToLocal(
+        treeUri: Uri,
+        fileName: String,
+        destinationFile: File,
+    ): Result<Unit> =
+        delegateFor(treeUri).readFileToLocal(treeUri, fileName, destinationFile)
+
+    override suspend fun readTextFile(
+        treeUri: Uri,
+        fileName: String,
+    ): Result<String> =
+        delegateFor(treeUri).readTextFile(treeUri, fileName)
+
+    override suspend fun deleteFile(
+        treeUri: Uri,
+        fileName: String,
+    ): Result<Boolean> =
+        delegateFor(treeUri).deleteFile(treeUri, fileName)
 }

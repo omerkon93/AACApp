@@ -71,6 +71,7 @@ import com.kon.myaacapp.core.locale.DownloadStatus
 import com.kon.myaacapp.domain.entitlement.CaregiverInviteStatus
 import com.kon.myaacapp.domain.entitlement.CaregiverSeatRole
 import com.kon.myaacapp.domain.service.Gender
+import com.kon.myaacapp.service.backup.onedrive.OneDrivePickerTarget
 import androidx.compose.runtime.remember
 import com.kon.myaacapp.ui.admin.components.AdminTutorial
 import com.kon.myaacapp.ui.admin.components.AdminTutorialDialog
@@ -155,6 +156,20 @@ fun AdminSystemSettings(
                             Text(stringResource(R.string.shared_folder_share_title))
                         }
                     }
+                    TextButton(
+                        onClick = {
+                            showBackupStorageSetup = false
+                            onAction(
+                                SystemSettingsAction.OpenOneDrivePickerClicked(
+                                    OneDrivePickerTarget.CAREGIVER_READ_WRITE,
+                                ),
+                            )
+                        },
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.onedrive_folder_setup_options))
+                    }
                     if (!state.sharedFolderUri.isNullOrBlank()) {
                         TextButton(
                             onClick = {
@@ -185,6 +200,14 @@ fun AdminSystemSettings(
                     Text(stringResource(R.string.cancel))
                 }
             },
+        )
+    }
+
+    if (state.oneDrivePicker.isVisible) {
+        OneDriveFolderPickerDialog(
+            pickerState = state.oneDrivePicker,
+            isSystemBusy = state.isBusy,
+            onAction = onAction,
         )
     }
 
@@ -1082,7 +1105,8 @@ private fun FamilyPlusBoardSharingCard(
                     if (!state.isSharedFolderConfigured) {
                         if (state.isSharedFolderAccessRevoked) {
                             Text(
-                                text = stringResource(R.string.shared_folder_error_revoked),
+                                text = state.sharedFolderErrorMessage
+                                    ?: stringResource(R.string.shared_folder_error_revoked),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -1115,7 +1139,7 @@ private fun FamilyPlusBoardSharingCard(
                             }
                         }
 
-                        if (state.sharedFolderErrorMessage != null) {
+                        if (!state.isSharedFolderAccessRevoked && state.sharedFolderErrorMessage != null) {
                             Text(
                                 text = state.sharedFolderErrorMessage,
                                 style = MaterialTheme.typography.bodySmall,
@@ -1235,7 +1259,14 @@ private fun FamilyPlusBoardSharingCard(
                     if (!isChildFolderReady) {
                         Text(
                             text = if (state.isChildSharedFolderAccessRevoked) {
-                                stringResource(R.string.child_board_access_revoked)
+                                state.childSharedFolderErrorMessage
+                                    ?: stringResource(
+                                        if (state.isChildSharedFolderSignInRequired) {
+                                            R.string.child_board_onedrive_sign_in_required
+                                        } else {
+                                            R.string.child_board_access_revoked
+                                        },
+                                    )
                             } else {
                                 stringResource(R.string.board_sharing_child_connect_prompt)
                             },
@@ -1452,6 +1483,19 @@ private fun FamilyPlusBoardSharingCard(
                                 Text(stringResource(R.string.board_sharing_child_disconnect_setup))
                             }
                         }
+                    }
+                    TextButton(
+                        onClick = {
+                            onAction(
+                                SystemSettingsAction.OpenOneDrivePickerClicked(
+                                    OneDrivePickerTarget.CHILD_READ_ONLY,
+                                ),
+                            )
+                        },
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.onedrive_child_setup_options))
                     }
                 }
             }

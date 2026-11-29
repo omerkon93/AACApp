@@ -7,6 +7,59 @@ import com.kon.myaacapp.domain.entitlement.CaregiverSeatRole
 import com.kon.myaacapp.domain.entitlement.FamilySeatStatus
 import com.kon.myaacapp.domain.service.Gender
 import com.kon.myaacapp.service.backup.PublishedBoardSummary
+import com.kon.myaacapp.service.backup.onedrive.OneDriveBrowseTab
+import com.kon.myaacapp.service.backup.onedrive.OneDriveFolderItem
+import com.kon.myaacapp.service.backup.onedrive.OneDrivePickerTarget
+
+@Immutable
+data class OneDrivePickerUiState(
+    val isVisible: Boolean = false,
+    val target: OneDrivePickerTarget = OneDrivePickerTarget.CAREGIVER_READ_WRITE,
+    val isConfigured: Boolean = false,
+    val isSignedIn: Boolean = false,
+    val hasWriteScope: Boolean = false,
+    val accountEmail: String? = null,
+    val accountDisplayName: String? = null,
+    val isAuthenticating: Boolean = false,
+    val activeTab: OneDriveBrowseTab = OneDriveBrowseTab.MY_FILES,
+    val breadcrumbs: List<OneDriveFolderItem> = emptyList(),
+    val folders: List<OneDriveFolderItem> = emptyList(),
+    val isLoadingFolders: Boolean = false,
+    val isCreatingFolder: Boolean = false,
+    val shareLinkInput: String = "",
+    val newFolderNameInput: String = "",
+    val errorMessage: String? = null,
+) {
+    val requiresWritePermission: Boolean
+        get() = target == OneDrivePickerTarget.CAREGIVER_READ_WRITE
+
+    val needsSignIn: Boolean
+        get() = !isSignedIn
+
+    val needsWriteUpgrade: Boolean
+        get() = isSignedIn && requiresWritePermission && !hasWriteScope
+
+    val canBrowse: Boolean
+        get() = isConfigured && isSignedIn && (!requiresWritePermission || hasWriteScope)
+
+    val currentFolder: OneDriveFolderItem?
+        get() = breadcrumbs.lastOrNull()
+
+    val canNavigateUp: Boolean
+        get() = when (activeTab) {
+            OneDriveBrowseTab.MY_FILES -> breadcrumbs.size > 1
+            OneDriveBrowseTab.SHARED_WITH_ME, OneDriveBrowseTab.SHARED_LINK -> breadcrumbs.isNotEmpty()
+        }
+
+    val canSelectCurrentFolder: Boolean
+        get() = !isLoadingFolders && !isCreatingFolder && when (activeTab) {
+            OneDriveBrowseTab.MY_FILES -> breadcrumbs.size >= 2
+            OneDriveBrowseTab.SHARED_WITH_ME, OneDriveBrowseTab.SHARED_LINK -> breadcrumbs.isNotEmpty()
+        }
+
+    val canCreateSubfolder: Boolean
+        get() = requiresWritePermission && canBrowse && currentFolder != null && !isLoadingFolders && !isCreatingFolder
+}
 
 @Immutable
 data class ProfileSummaryItem(
@@ -86,9 +139,13 @@ data class SystemSettingsState(
     val childSharedFolderUri: String? = null,
     val childSharedFolderDisplayName: String? = null,
     val isChildSharedFolderAccessRevoked: Boolean = false,
+    val isChildSharedFolderSignInRequired: Boolean = false,
+    val childSharedFolderErrorMessage: String? = null,
     val childAssignedProfileId: String? = null,
     val childAssignedProfileName: String? = null,
     val availablePublishedBoardsInChildFolder: List<PublishedBoardSummary> = emptyList(),
+
+    val oneDrivePicker: OneDrivePickerUiState = OneDrivePickerUiState(),
 
     val caregiverAccountEmail: String? = null,
     val caregiverSeatRole: CaregiverSeatRole = CaregiverSeatRole.NONE,

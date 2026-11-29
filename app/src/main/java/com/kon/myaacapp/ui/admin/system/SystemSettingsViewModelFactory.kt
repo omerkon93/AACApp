@@ -13,6 +13,8 @@ import com.kon.myaacapp.service.backup.BackupService
 import com.kon.myaacapp.service.backup.BoardSharingManager
 import com.kon.myaacapp.service.backup.GoogleDriveBackupManager
 import com.kon.myaacapp.service.backup.SharedFolderBackupManager
+import com.kon.myaacapp.service.backup.onedrive.OneDriveAuthManager
+import com.kon.myaacapp.service.backup.onedrive.OneDriveGraphApi
 import com.kon.myaacapp.service.seat.CaregiverSeatManager
 
 class SystemSettingsViewModelFactory(
@@ -28,6 +30,8 @@ class SystemSettingsViewModelFactory(
     private val boardSharingManager: BoardSharingManager? = null,
     private val caregiverSeatManager: CaregiverSeatManager? = null,
     private val roleSessionManager: RoleSessionManager? = null,
+    private val oneDriveAuthManager: OneDriveAuthManager? = null,
+    private val oneDriveGraphApi: OneDriveGraphApi? = null,
 ) : ViewModelProvider.Factory {
 
     override fun <T : ViewModel> create(
@@ -54,6 +58,8 @@ class SystemSettingsViewModelFactory(
                 boardSharingManager = boardSharingManager,
                 caregiverSeatManager = caregiverSeatManager,
                 roleSessionManager = roleSessionManager,
+                oneDriveAuthManager = oneDriveAuthManager,
+                oneDriveGraphApi = oneDriveGraphApi,
             ) as T
         }
 

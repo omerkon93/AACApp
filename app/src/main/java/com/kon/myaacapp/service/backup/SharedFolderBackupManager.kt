@@ -12,6 +12,8 @@ import com.kon.myaacapp.domain.entitlement.FamilyEntitlementProvider
 import com.kon.myaacapp.domain.role.AppActorRole
 import com.kon.myaacapp.domain.role.RoleAccessDeniedException
 import com.kon.myaacapp.domain.role.RoleSessionManager
+import com.kon.myaacapp.service.backup.onedrive.OneDriveSignInRequiredException
+import com.kon.myaacapp.service.backup.onedrive.OneDriveWritePermissionDeniedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -277,7 +279,14 @@ class SharedFolderBackupManager(
             throw cancelled
         } catch (error: Exception) {
             Log.d(TAG, "Could not verify the selected backup folder", error)
-            val message = resolveLocalizedString(R.string.shared_folder_setup_error)
+            val message = when (error) {
+                is OneDriveSignInRequiredException ->
+                    resolveLocalizedString(R.string.shared_folder_onedrive_sign_in_required)
+                is OneDriveWritePermissionDeniedException ->
+                    resolveLocalizedString(R.string.onedrive_folder_write_permission_required)
+                else ->
+                    resolveLocalizedString(R.string.shared_folder_setup_error)
+            }
             settingsRepository.updateSharedFolderSyncStatus(statusMessage = null, errorMessage = message)
             _state.update { it.copy(statusMessage = null, errorMessage = message) }
             Result.failure(error)
@@ -338,9 +347,14 @@ class SharedFolderBackupManager(
         }
         val treeUri = uriParser(uri)
         if (!storageClient.hasPersistedPermission(treeUri)) {
-            markAccessRevoked()
+            val signInNeeded = storageClient.isSignInRequired(treeUri, writeRequired = true)
+            val msg = markAccessRevoked(signInRequired = signInNeeded)
             return@withContext Result.failure(
-                SharedFolderAccessRevokedException(resolveLocalizedString(R.string.shared_folder_error_revoked)),
+                if (signInNeeded) {
+                    OneDriveSignInRequiredException(msg)
+                } else {
+                    SharedFolderAccessRevokedException(msg)
+                },
             )
         }
 
@@ -368,7 +382,12 @@ class SharedFolderBackupManager(
 
             val treeUri = uriParser(uriStr)
             if (!storageClient.hasPersistedPermission(treeUri)) {
-                val err = SharedFolderAccessRevokedException("Access to the backup folder was lost")
+                val signInNeeded = storageClient.isSignInRequired(treeUri, writeRequired = true)
+                val err = if (signInNeeded) {
+                    OneDriveSignInRequiredException("OneDrive sign-in is required")
+                } else {
+                    SharedFolderAccessRevokedException("Access to the backup folder was lost")
+                }
                 handleError(err)
                 return@withContext Result.failure(err)
             }
@@ -521,7 +540,8 @@ class SharedFolderBackupManager(
 
             val treeUri = uriParser(uriStr)
             if (!storageClient.hasPersistedPermission(treeUri)) {
-                markAccessRevoked()
+                val signInNeeded = storageClient.isSignInRequired(treeUri, writeRequired = true)
+                markAccessRevoked(signInRequired = signInNeeded)
                 return@withContext null
             }
 
@@ -816,8 +836,14 @@ class SharedFolderBackupManager(
         return throwable is IOException
     }
 
-    private suspend fun markAccessRevoked() {
-        val revokedMsg = resolveLocalizedString(R.string.shared_folder_error_revoked)
+    private suspend fun markAccessRevoked(signInRequired: Boolean = false): String {
+        val revokedMsg = resolveLocalizedString(
+            if (signInRequired) {
+                R.string.shared_folder_onedrive_sign_in_required
+            } else {
+                R.string.shared_folder_error_revoked
+            },
+        )
         settingsRepository.updateSharedFolderAccessRevoked(true)
         settingsRepository.updateSharedFolderSyncStatus(statusMessage = null, errorMessage = revokedMsg)
         _state.update {
@@ -829,11 +855,16 @@ class SharedFolderBackupManager(
                 errorMessage = revokedMsg,
             )
         }
+        return revokedMsg
     }
 
     private suspend fun handleError(throwable: Throwable?) {
+        if (throwable is OneDriveSignInRequiredException) {
+            markAccessRevoked(signInRequired = true)
+            return
+        }
         if (throwable is SharedFolderAccessRevokedException || throwable is SecurityException) {
-            markAccessRevoked()
+            markAccessRevoked(signInRequired = false)
             return
         }
 

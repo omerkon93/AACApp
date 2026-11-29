@@ -14,6 +14,7 @@ import com.kon.myaacapp.domain.entitlement.FamilyEntitlementProvider
 import com.kon.myaacapp.domain.model.UserProfile
 import com.kon.myaacapp.domain.role.RoleAccessDeniedException
 import com.kon.myaacapp.domain.role.RoleSessionManager
+import com.kon.myaacapp.service.backup.onedrive.OneDriveSignInRequiredException
 import com.kon.myaacapp.service.seat.CaregiverSeatManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -344,10 +345,22 @@ class BoardSharingManager(
 
                     val treeUri = uriParser(folderUriStr)
                     if (!storageClient.hasPersistedPermission(treeUri, writeRequired = true)) {
+                        val signInNeeded = storageClient.isSignInRequired(treeUri, writeRequired = true)
                         settingsRepository.updateSharedFolderAccessRevoked(true)
-                        val msg = resolveLocalizedString(R.string.shared_folder_error_revoked)
+                        val msg = resolveLocalizedString(
+                            if (signInNeeded) {
+                                R.string.shared_folder_onedrive_sign_in_required
+                            } else {
+                                R.string.shared_folder_error_revoked
+                            },
+                        )
+                        settingsRepository.updateSharedFolderSyncStatus(statusMessage = null, errorMessage = msg)
                         _caregiverState.update { it.copy(statusMessage = null, errorMessage = msg) }
-                        throw SharedFolderAccessRevokedException(msg)
+                        throw if (signInNeeded) {
+                            OneDriveSignInRequiredException(msg)
+                        } else {
+                            SharedFolderAccessRevokedException(msg)
+                        }
                     }
 
                     _caregiverState.update {
@@ -474,6 +487,18 @@ class BoardSharingManager(
                         val errMsg = when (t) {
                             is RoleAccessDeniedException ->
                                 resolveLocalizedString(R.string.board_sharing_caregiver_only)
+                            is OneDriveSignInRequiredException -> {
+                                settingsRepository.updateSharedFolderAccessRevoked(true)
+                                val m = resolveLocalizedString(R.string.shared_folder_onedrive_sign_in_required)
+                                settingsRepository.updateSharedFolderSyncStatus(statusMessage = null, errorMessage = m)
+                                m
+                            }
+                            is SharedFolderAccessRevokedException, is SecurityException -> {
+                                settingsRepository.updateSharedFolderAccessRevoked(true)
+                                val m = resolveLocalizedString(R.string.shared_folder_error_revoked)
+                                settingsRepository.updateSharedFolderSyncStatus(statusMessage = null, errorMessage = m)
+                                m
+                            }
                             else -> t.message?.takeIf { it.isNotBlank() }
                                 ?: resolveLocalizedString(R.string.board_sharing_publish_failed)
                         }
@@ -525,6 +550,7 @@ class BoardSharingManager(
                         folderUri = treeUri.toString(),
                         folderDisplayName = displayName,
                         isAccessRevoked = false,
+                        isSignInRequired = false,
                         errorMessage = null,
                     )
                 }
@@ -545,10 +571,15 @@ class BoardSharingManager(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
-                val errMsg = if (t is RoleAccessDeniedException) {
-                    resolveLocalizedString(R.string.board_sharing_caregiver_only)
-                } else {
-                    resolveLocalizedString(R.string.shared_folder_setup_error)
+                val errMsg = when (t) {
+                    is RoleAccessDeniedException ->
+                        resolveLocalizedString(R.string.board_sharing_caregiver_only)
+                    is OneDriveSignInRequiredException ->
+                        resolveLocalizedString(R.string.shared_folder_onedrive_sign_in_required)
+                    is SharedFolderAccessRevokedException ->
+                        resolveLocalizedString(R.string.shared_folder_error_revoked)
+                    else ->
+                        resolveLocalizedString(R.string.shared_folder_setup_error)
                 }
                 _caregiverState.update { it.copy(statusMessage = null, errorMessage = errMsg) }
                 throw t
@@ -573,7 +604,8 @@ class BoardSharingManager(
                     }
                 val treeUri = uriParser(folderUriStr)
                 if (!storageClient.hasPersistedPermission(treeUri, writeRequired = false)) {
-                    markChildAccessRevoked()
+                    val signInNeeded = storageClient.isSignInRequired(treeUri, writeRequired = false)
+                    markChildAccessRevoked(signInRequired = signInNeeded)
                     _caregiverState.update {
                         it.copy(availablePublishedBoardsInChildFolder = emptyList())
                     }
@@ -683,7 +715,8 @@ class BoardSharingManager(
 
             val treeUri = uriParser(folderUriStr)
             if (!storageClient.hasPersistedPermission(treeUri, writeRequired = false)) {
-                markChildAccessRevoked(reportAccessError)
+                val signInNeeded = storageClient.isSignInRequired(treeUri, writeRequired = false)
+                markChildAccessRevoked(reportAccessError, signInRequired = signInNeeded)
                 return@withLock ChildBoardSyncStatus.ACCESS_REVOKED
             }
 
@@ -748,11 +781,14 @@ class BoardSharingManager(
                 }
             } catch (ce: CancellationException) {
                 throw ce
+            } catch (se: OneDriveSignInRequiredException) {
+                markChildAccessRevoked(reportAccessError, signInRequired = true)
+                ChildBoardSyncStatus.ACCESS_REVOKED
             } catch (se: SharedFolderAccessRevokedException) {
-                markChildAccessRevoked(reportAccessError)
+                markChildAccessRevoked(reportAccessError, signInRequired = false)
                 ChildBoardSyncStatus.ACCESS_REVOKED
             } catch (se: SecurityException) {
-                markChildAccessRevoked(reportAccessError)
+                markChildAccessRevoked(reportAccessError, signInRequired = false)
                 ChildBoardSyncStatus.ACCESS_REVOKED
             } catch (t: Throwable) {
                 Log.w(TAG, "Failed checking child board update availability", t)
@@ -793,7 +829,8 @@ class BoardSharingManager(
 
             val treeUri = uriParser(folderUriStr)
             if (!storageClient.hasPersistedPermission(treeUri, writeRequired = false)) {
-                val revokedMsg = markChildAccessRevoked()
+                val signInNeeded = storageClient.isSignInRequired(treeUri, writeRequired = false)
+                val revokedMsg = markChildAccessRevoked(signInRequired = signInNeeded)
                 return@withLock ChildBoardUpdateOutcome.AccessRevoked(revokedMsg)
             }
 
@@ -931,11 +968,14 @@ class BoardSharingManager(
                 )
             } catch (ce: CancellationException) {
                 throw ce
+            } catch (se: OneDriveSignInRequiredException) {
+                val revokedMsg = markChildAccessRevoked(signInRequired = true)
+                ChildBoardUpdateOutcome.AccessRevoked(revokedMsg)
             } catch (se: SharedFolderAccessRevokedException) {
-                val revokedMsg = markChildAccessRevoked()
+                val revokedMsg = markChildAccessRevoked(signInRequired = false)
                 ChildBoardUpdateOutcome.AccessRevoked(revokedMsg)
             } catch (se: SecurityException) {
-                val revokedMsg = markChildAccessRevoked()
+                val revokedMsg = markChildAccessRevoked(signInRequired = false)
                 ChildBoardUpdateOutcome.AccessRevoked(revokedMsg)
             } catch (t: Throwable) {
                 Log.e(TAG, "Child board scoped update failed for $assignedProfileId", t)
@@ -1087,12 +1127,22 @@ class BoardSharingManager(
         return File(context.filesDir, "profiles/profile_$profileId.json").isFile
     }
 
-    private suspend fun markChildAccessRevoked(reportAccessError: Boolean = true): String {
-        val revokedMsg = resolveLocalizedString(R.string.child_board_access_revoked)
+    private suspend fun markChildAccessRevoked(
+        reportAccessError: Boolean = true,
+        signInRequired: Boolean = false,
+    ): String {
+        val revokedMsg = resolveLocalizedString(
+            if (signInRequired) {
+                R.string.child_board_onedrive_sign_in_required
+            } else {
+                R.string.child_board_access_revoked
+            },
+        )
         settingsRepository.updateChildSharedFolderAccessRevoked(true)
         _childState.update {
             it.copy(
                 isAccessRevoked = true,
+                isSignInRequired = signInRequired,
                 isChecking = false,
                 isDownloading = false,
                 syncStatus = ChildBoardSyncStatus.ACCESS_REVOKED,

@@ -62,4 +62,8 @@ sealed interface SystemSettingsEffect {
     data class LaunchCaregiverAccountSignIn(
         val intent: android.content.Intent,
     ) : SystemSettingsEffect
+
+    data class LaunchExternalBrowserUrl(
+        val url: String,
+    ) : SystemSettingsEffect
 }

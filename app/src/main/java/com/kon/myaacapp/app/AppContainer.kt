@@ -4,6 +4,7 @@ import com.kon.myaacapp.domain.service.AppStartupCoordinator
 import com.kon.myaacapp.service.backup.AutomaticBackupManager
 import com.kon.myaacapp.service.backup.BackupService
 import com.kon.myaacapp.service.backup.BoardSharingManager
+import com.kon.myaacapp.service.backup.CompositeSharedFolderStorageClient
 import com.kon.myaacapp.service.backup.GoogleDriveBackupManager
 import com.kon.myaacapp.service.backup.GoogleDriveClient
 import com.kon.myaacapp.service.backup.GoogleDriveClientImpl
@@ -11,6 +12,13 @@ import com.kon.myaacapp.service.backup.SafSharedFolderStorageClient
 import com.kon.myaacapp.service.backup.ScopedProfilePackageService
 import com.kon.myaacapp.service.backup.SharedFolderBackupManager
 import com.kon.myaacapp.service.backup.SharedFolderStorageClient
+import com.kon.myaacapp.service.backup.onedrive.AndroidKeystoreOneDriveSessionStore
+import com.kon.myaacapp.service.backup.onedrive.HttpOneDriveGraphApi
+import com.kon.myaacapp.service.backup.onedrive.OneDriveAppConfig
+import com.kon.myaacapp.service.backup.onedrive.OneDriveAuthManager
+import com.kon.myaacapp.service.backup.onedrive.OneDriveGraphApi
+import com.kon.myaacapp.service.backup.onedrive.OneDriveGraphSharedFolderStorageClient
+import com.kon.myaacapp.service.backup.onedrive.OneDriveSessionStore
 import com.kon.myaacapp.service.seat.CaregiverSeatManager
 import android.app.Activity
 import android.app.Application
@@ -160,8 +168,30 @@ class AppContainer(
         )
     }
 
+    val oneDriveSessionStore: OneDriveSessionStore =
+        AndroidKeystoreOneDriveSessionStore(application)
+
+    val oneDriveAuthManager: OneDriveAuthManager =
+        OneDriveAuthManager(
+            appConfig = OneDriveAppConfig.fromContext(application),
+            sessionStore = oneDriveSessionStore,
+        )
+
+    val oneDriveGraphApi: OneDriveGraphApi =
+        HttpOneDriveGraphApi()
+
+    val oneDriveSharedFolderStorageClient: OneDriveGraphSharedFolderStorageClient =
+        OneDriveGraphSharedFolderStorageClient(
+            authManager = oneDriveAuthManager,
+            sessionStore = oneDriveSessionStore,
+            graphApi = oneDriveGraphApi,
+        )
+
     val sharedFolderStorageClient: SharedFolderStorageClient =
-        SafSharedFolderStorageClient(application)
+        CompositeSharedFolderStorageClient(
+            safClient = SafSharedFolderStorageClient(application),
+            oneDriveClient = oneDriveSharedFolderStorageClient,
+        )
 
     val sharedFolderBackupManager: SharedFolderBackupManager =
         SharedFolderBackupManager(
@@ -382,6 +412,8 @@ class AppContainer(
             boardSharingManager = boardSharingManager,
             caregiverSeatManager = caregiverSeatManager,
             roleSessionManager = roleSessionManager,
+            oneDriveAuthManager = oneDriveAuthManager,
+            oneDriveGraphApi = oneDriveGraphApi,
         )
 
     val communicationViewModelFactory:

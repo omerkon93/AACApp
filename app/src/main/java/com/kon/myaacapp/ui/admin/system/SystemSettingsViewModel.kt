@@ -3,6 +3,7 @@ package com.kon.myaacapp.ui.admin.system
 import android.net.Uri
 import android.app.Application
 import android.util.Log
+import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.kon.myaacapp.R
@@ -46,6 +47,16 @@ import com.kon.myaacapp.service.backup.GoogleDriveBackupManager
 import com.kon.myaacapp.service.backup.GoogleDriveBackupState
 import com.kon.myaacapp.service.backup.SharedFolderBackupManager
 import com.kon.myaacapp.service.backup.SharedFolderBackupState
+import com.kon.myaacapp.service.backup.onedrive.OneDriveAuthManager
+import com.kon.myaacapp.service.backup.onedrive.OneDriveAuthState
+import com.kon.myaacapp.service.backup.onedrive.OneDriveBrowseTab
+import com.kon.myaacapp.service.backup.onedrive.OneDriveFolderItem
+import com.kon.myaacapp.service.backup.onedrive.OneDriveFolderRef
+import com.kon.myaacapp.service.backup.onedrive.OneDriveGraphApi
+import com.kon.myaacapp.service.backup.onedrive.OneDriveGraphHttpException
+import com.kon.myaacapp.service.backup.onedrive.OneDrivePickerTarget
+import com.kon.myaacapp.service.backup.onedrive.OneDriveSignInRequiredException
+import kotlinx.coroutines.CancellationException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -87,6 +98,11 @@ class SystemSettingsViewModel(
     private val caregiverSeatManager: CaregiverSeatManager? =
         (application as? MyApplication)?.appContainer?.caregiverSeatManager,
     private val roleSessionManager: RoleSessionManager? = null,
+    private val oneDriveAuthManager: OneDriveAuthManager? =
+        (application as? MyApplication)?.appContainer?.oneDriveAuthManager,
+    private val oneDriveGraphApi: OneDriveGraphApi? =
+        (application as? MyApplication)?.appContainer?.oneDriveGraphApi,
+    private val uriParser: (String) -> android.net.Uri = { it.toUri() },
 ) : AndroidViewModel(application) {
 
     private val backupManager =
@@ -186,13 +202,69 @@ class SystemSettingsViewModel(
             )
         }
 
+    private val oneDriveBrowserState =
+        MutableStateFlow(OneDriveBrowserInternalState())
+
+    private val oneDrivePickerUiFlow =
+        combine(
+            oneDriveAuthManager?.state ?: MutableStateFlow(OneDriveAuthState()),
+            oneDriveBrowserState,
+        ) { auth, browser ->
+            OneDrivePickerUiState(
+                isVisible = browser.isVisible,
+                target = browser.target,
+                isConfigured = auth.isConfigured,
+                isSignedIn = auth.isSignedIn,
+                hasWriteScope = auth.hasWriteScope,
+                accountEmail = auth.accountEmail,
+                accountDisplayName = auth.accountDisplayName,
+                isAuthenticating = auth.isAuthenticating,
+                activeTab = browser.activeTab,
+                breadcrumbs = browser.breadcrumbs,
+                folders = browser.folders,
+                isLoadingFolders = browser.isLoadingFolders,
+                isCreatingFolder = browser.isCreatingFolder,
+                shareLinkInput = browser.shareLinkInput,
+                newFolderNameInput = browser.newFolderNameInput,
+                errorMessage = browser.errorMessage ?: auth.errorMessage,
+            )
+        }
+
+    init {
+        if (oneDriveAuthManager != null) {
+            viewModelScope.launch {
+                var lastSignedIn = oneDriveAuthManager.state.value.isSignedIn
+                var lastHasWrite = oneDriveAuthManager.state.value.hasWriteScope
+                oneDriveAuthManager.state.collect { auth ->
+                    val becameReady = (!lastSignedIn && auth.isSignedIn) ||
+                        (!lastHasWrite && auth.hasWriteScope)
+                    lastSignedIn = auth.isSignedIn
+                    lastHasWrite = auth.hasWriteScope
+
+                    val browser = oneDriveBrowserState.value
+                    val writeNeeded = browser.target == OneDrivePickerTarget.CAREGIVER_READ_WRITE
+                    if (becameReady &&
+                        browser.isVisible &&
+                        auth.isSignedIn &&
+                        (!writeNeeded || auth.hasWriteScope) &&
+                        browser.breadcrumbs.isEmpty() &&
+                        browser.activeTab != OneDriveBrowseTab.SHARED_LINK
+                    ) {
+                        loadOneDriveTabRoot(browser.activeTab)
+                    }
+                }
+            }
+        }
+    }
+
     val state: StateFlow<SystemSettingsState> =
         combine(
             generalSettings,
             systemOperationStatus,
             backupAndCloudStatus,
             boardSharingAndSeatsStatus,
-        ) { settings, status, backupAndCloud, sharingAndSeats ->
+            oneDrivePickerUiFlow,
+        ) { settings, status, backupAndCloud, sharingAndSeats, oneDrivePicker ->
             val autoBackup = backupAndCloud.autoBackup
             val driveState = backupAndCloud.driveState
             val debugFamilyOverride = backupAndCloud.debugFamilyOverride
@@ -411,6 +483,12 @@ class SystemSettingsViewModel(
                 isChildSharedFolderAccessRevoked =
                     childBoard.isAccessRevoked,
 
+                isChildSharedFolderSignInRequired =
+                    childBoard.isSignInRequired,
+
+                childSharedFolderErrorMessage =
+                    childBoard.errorMessage,
+
                 childAssignedProfileId =
                     childBoard.assignedProfileId,
 
@@ -419,6 +497,9 @@ class SystemSettingsViewModel(
 
                 availablePublishedBoardsInChildFolder =
                     caregiverSharing.availablePublishedBoardsInChildFolder,
+
+                oneDrivePicker =
+                    oneDrivePicker,
 
                 caregiverAccountEmail =
                     seatState.signedInAccount?.email,
@@ -988,6 +1069,101 @@ class SystemSettingsViewModel(
                 }
             }
 
+            is SystemSettingsAction.OpenOneDrivePickerClicked -> {
+                openOneDrivePicker(action.target)
+            }
+
+            SystemSettingsAction.DismissOneDrivePicker -> {
+                oneDriveBrowserState.update {
+                    it.copy(isVisible = false, errorMessage = null)
+                }
+            }
+
+            SystemSettingsAction.StartOneDriveSignInClicked -> {
+                val writeRequired = oneDriveBrowserState.value.target ==
+                    OneDrivePickerTarget.CAREGIVER_READ_WRITE
+                val authMgr = oneDriveAuthManager
+                if (authMgr == null) {
+                    viewModelScope.launch {
+                        val msg = getLocalizedString(R.string.onedrive_picker_not_configured)
+                        oneDriveBrowserState.update { it.copy(errorMessage = msg) }
+                    }
+                } else {
+                    authMgr.beginAuthorization(writeRequired = writeRequired)
+                        .onSuccess { authUrl ->
+                            emitEffect(SystemSettingsEffect.LaunchExternalBrowserUrl(authUrl))
+                        }
+                        .onFailure { err ->
+                            oneDriveBrowserState.update {
+                                it.copy(errorMessage = err.message)
+                            }
+                        }
+                }
+            }
+
+            SystemSettingsAction.SignOutOneDriveClicked -> {
+                oneDriveAuthManager?.signOut()
+                oneDriveBrowserState.update {
+                    it.copy(
+                        breadcrumbs = emptyList(),
+                        folders = emptyList(),
+                        isLoadingFolders = false,
+                        isCreatingFolder = false,
+                        errorMessage = null,
+                    )
+                }
+            }
+
+            is SystemSettingsAction.SelectOneDrivePickerTab -> {
+                oneDriveBrowserState.update {
+                    it.copy(
+                        activeTab = action.tab,
+                        breadcrumbs = emptyList(),
+                        folders = emptyList(),
+                        errorMessage = null,
+                    )
+                }
+                if (action.tab != OneDriveBrowseTab.SHARED_LINK && canBrowseOneDriveNow()) {
+                    loadOneDriveTabRoot(action.tab)
+                }
+            }
+
+            is SystemSettingsAction.OpenOneDriveSubfolder -> {
+                openOneDriveSubfolder(action.folder)
+            }
+
+            SystemSettingsAction.NavigateUpOneDrivePicker -> {
+                navigateUpOneDrivePicker()
+            }
+
+            SystemSettingsAction.RefreshOneDrivePicker -> {
+                refreshOneDrivePicker()
+            }
+
+            is SystemSettingsAction.UpdateOneDriveNewFolderName -> {
+                oneDriveBrowserState.update {
+                    it.copy(newFolderNameInput = action.name, errorMessage = null)
+                }
+            }
+
+            SystemSettingsAction.CreateOneDriveSubfolderClicked -> {
+                createOneDriveSubfolder()
+            }
+
+            is SystemSettingsAction.UpdateOneDriveShareLink -> {
+                oneDriveBrowserState.update {
+                    it.copy(shareLinkInput = action.link, errorMessage = null)
+                }
+            }
+
+            SystemSettingsAction.ResolveOneDriveShareLinkClicked -> {
+                resolveOneDriveShareLink()
+            }
+
+            SystemSettingsAction.ConfirmCurrentOneDriveFolderClicked -> {
+                confirmCurrentOneDriveFolder()
+            }
+
         }
     }
 
@@ -1362,10 +1538,370 @@ class SystemSettingsViewModel(
         return localizedContext.getString(resId)
     }
 
+    private fun canBrowseOneDriveNow(
+        target: OneDrivePickerTarget = oneDriveBrowserState.value.target,
+    ): Boolean {
+        val auth = oneDriveAuthManager?.state?.value ?: return false
+        val writeNeeded = target == OneDrivePickerTarget.CAREGIVER_READ_WRITE
+        return auth.isConfigured && auth.isSignedIn && (!writeNeeded || auth.hasWriteScope)
+    }
+
+    private fun openOneDrivePicker(target: OneDrivePickerTarget) {
+        if (target == OneDrivePickerTarget.CAREGIVER_READ_WRITE &&
+            sharedFolderBackupManager?.canUseSharedFolder != true
+        ) {
+            return
+        }
+        if (target == OneDrivePickerTarget.CHILD_READ_ONLY &&
+            boardSharingManager?.canUseChildUpdates != true
+        ) {
+            return
+        }
+
+        oneDriveAuthManager?.clearError()
+        oneDriveAuthManager?.refreshStateFromStore()
+        val initialTab = if (target == OneDrivePickerTarget.CHILD_READ_ONLY) {
+            OneDriveBrowseTab.SHARED_WITH_ME
+        } else {
+            OneDriveBrowseTab.MY_FILES
+        }
+
+        oneDriveBrowserState.value = OneDriveBrowserInternalState(
+            isVisible = true,
+            target = target,
+            activeTab = initialTab,
+        )
+
+        if (canBrowseOneDriveNow(target)) {
+            loadOneDriveTabRoot(initialTab)
+        }
+    }
+
+    private fun loadOneDriveTabRoot(tab: OneDriveBrowseTab) {
+        val graph = oneDriveGraphApi ?: return
+        val writeRequired = oneDriveBrowserState.value.target ==
+            OneDrivePickerTarget.CAREGIVER_READ_WRITE
+        viewModelScope.launch {
+            oneDriveBrowserState.update {
+                it.copy(isLoadingFolders = true, errorMessage = null)
+            }
+            try {
+                when (tab) {
+                    OneDriveBrowseTab.MY_FILES -> {
+                        val (root, children) = withPickerGraphCall(writeRequired) { token ->
+                            val rootFolder = graph.getMyDriveRoot(token)
+                            val subfolders = graph.listSubfolders(token, rootFolder)
+                            rootFolder to subfolders
+                        }
+                        oneDriveBrowserState.update {
+                            it.copy(
+                                isLoadingFolders = false,
+                                breadcrumbs = listOf(root),
+                                folders = children,
+                                errorMessage = null,
+                            )
+                        }
+                    }
+
+                    OneDriveBrowseTab.SHARED_WITH_ME -> {
+                        val sharedFolders = withPickerGraphCall(writeRequired = false) { token ->
+                            graph.listSharedWithMeFolders(token)
+                        }
+                        oneDriveBrowserState.update {
+                            it.copy(
+                                isLoadingFolders = false,
+                                breadcrumbs = emptyList(),
+                                folders = sharedFolders,
+                                errorMessage = null,
+                            )
+                        }
+                    }
+
+                    OneDriveBrowseTab.SHARED_LINK -> {
+                        oneDriveBrowserState.update {
+                            it.copy(isLoadingFolders = false)
+                        }
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (err: Throwable) {
+                val msg = mapOneDrivePickerError(err)
+                oneDriveBrowserState.update {
+                    it.copy(isLoadingFolders = false, errorMessage = msg)
+                }
+            }
+        }
+    }
+
+    private fun openOneDriveSubfolder(folder: OneDriveFolderItem) {
+        val graph = oneDriveGraphApi ?: return
+        viewModelScope.launch {
+            val nextBreadcrumbs = oneDriveBrowserState.value.breadcrumbs + folder
+            oneDriveBrowserState.update {
+                it.copy(
+                    breadcrumbs = nextBreadcrumbs,
+                    isLoadingFolders = true,
+                    errorMessage = null,
+                )
+            }
+            try {
+                val children = withPickerGraphCall(writeRequired = false) { token ->
+                    graph.listSubfolders(token, folder)
+                }
+                oneDriveBrowserState.update {
+                    it.copy(
+                        isLoadingFolders = false,
+                        folders = children,
+                        errorMessage = null,
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (err: Throwable) {
+                val msg = mapOneDrivePickerError(err)
+                oneDriveBrowserState.update {
+                    it.copy(
+                        breadcrumbs = it.breadcrumbs.dropLast(1),
+                        isLoadingFolders = false,
+                        errorMessage = msg,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun navigateUpOneDrivePicker() {
+        val current = oneDriveBrowserState.value
+        if (current.breadcrumbs.isEmpty()) return
+        if (current.activeTab == OneDriveBrowseTab.MY_FILES && current.breadcrumbs.size <= 1) return
+
+        val parentCrumbs = current.breadcrumbs.dropLast(1)
+        if (parentCrumbs.isNotEmpty()) {
+            val parentFolder = parentCrumbs.last()
+            val graph = oneDriveGraphApi ?: return
+            viewModelScope.launch {
+                oneDriveBrowserState.update {
+                    it.copy(
+                        breadcrumbs = parentCrumbs,
+                        isLoadingFolders = true,
+                        errorMessage = null,
+                    )
+                }
+                try {
+                    val children = withPickerGraphCall(writeRequired = false) { token ->
+                        graph.listSubfolders(token, parentFolder)
+                    }
+                    oneDriveBrowserState.update {
+                        it.copy(isLoadingFolders = false, folders = children, errorMessage = null)
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (err: Throwable) {
+                    val msg = mapOneDrivePickerError(err)
+                    oneDriveBrowserState.update {
+                        it.copy(isLoadingFolders = false, errorMessage = msg)
+                    }
+                }
+            }
+        } else if (current.activeTab == OneDriveBrowseTab.SHARED_WITH_ME) {
+            loadOneDriveTabRoot(OneDriveBrowseTab.SHARED_WITH_ME)
+        } else {
+            oneDriveBrowserState.update {
+                it.copy(breadcrumbs = emptyList(), folders = emptyList(), errorMessage = null)
+            }
+        }
+    }
+
+    private fun refreshOneDrivePicker() {
+        val current = oneDriveBrowserState.value
+        val activeFolder = current.breadcrumbs.lastOrNull()
+        if (activeFolder != null) {
+            val graph = oneDriveGraphApi ?: return
+            viewModelScope.launch {
+                oneDriveBrowserState.update {
+                    it.copy(isLoadingFolders = true, errorMessage = null)
+                }
+                try {
+                    val children = withPickerGraphCall(writeRequired = false) { token ->
+                        graph.listSubfolders(token, activeFolder)
+                    }
+                    oneDriveBrowserState.update {
+                        it.copy(isLoadingFolders = false, folders = children, errorMessage = null)
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (err: Throwable) {
+                    val msg = mapOneDrivePickerError(err)
+                    oneDriveBrowserState.update {
+                        it.copy(isLoadingFolders = false, errorMessage = msg)
+                    }
+                }
+            }
+        } else if (current.activeTab != OneDriveBrowseTab.SHARED_LINK) {
+            loadOneDriveTabRoot(current.activeTab)
+        }
+    }
+
+    private fun createOneDriveSubfolder() {
+        val graph = oneDriveGraphApi ?: return
+        val current = oneDriveBrowserState.value
+        val parentFolder = current.breadcrumbs.lastOrNull() ?: return
+        val folderName = current.newFolderNameInput.trim()
+        if (folderName.isEmpty()) return
+
+        viewModelScope.launch {
+            oneDriveBrowserState.update {
+                it.copy(isCreatingFolder = true, errorMessage = null)
+            }
+            try {
+                val created = withPickerGraphCall(writeRequired = true) { token ->
+                    graph.createSubfolder(token, parentFolder, folderName)
+                }
+                oneDriveBrowserState.update {
+                    it.copy(
+                        isCreatingFolder = false,
+                        newFolderNameInput = "",
+                        breadcrumbs = it.breadcrumbs + created,
+                        folders = emptyList(),
+                        errorMessage = null,
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (err: Throwable) {
+                val msg = if (err is OneDriveGraphHttpException && err.isForbidden) {
+                    getLocalizedString(R.string.onedrive_folder_write_permission_required)
+                } else {
+                    mapOneDrivePickerError(err)
+                }
+                oneDriveBrowserState.update {
+                    it.copy(isCreatingFolder = false, errorMessage = msg)
+                }
+            }
+        }
+    }
+
+    private fun resolveOneDriveShareLink() {
+        val graph = oneDriveGraphApi ?: return
+        val rawLink = oneDriveBrowserState.value.shareLinkInput.trim()
+        if (rawLink.isEmpty()) return
+
+        viewModelScope.launch {
+            oneDriveBrowserState.update {
+                it.copy(isLoadingFolders = true, errorMessage = null)
+            }
+            try {
+                val (resolved, subfolders) = withPickerGraphCall(writeRequired = false) { token ->
+                    val folder = graph.resolveShareLink(token, rawLink)
+                    val children = graph.listSubfolders(token, folder)
+                    folder to children
+                }
+                oneDriveBrowserState.update {
+                    it.copy(
+                        isLoadingFolders = false,
+                        breadcrumbs = listOf(resolved),
+                        folders = subfolders,
+                        errorMessage = null,
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (err: Throwable) {
+                val msg = mapOneDrivePickerError(err)
+                oneDriveBrowserState.update {
+                    it.copy(isLoadingFolders = false, errorMessage = msg)
+                }
+            }
+        }
+    }
+
+    private fun confirmCurrentOneDriveFolder() {
+        val current = oneDriveBrowserState.value
+        val selectedFolder = current.breadcrumbs.lastOrNull() ?: return
+        val folderUri = OneDriveFolderRef(
+            driveId = selectedFolder.driveId,
+            itemId = selectedFolder.itemId,
+            displayName = selectedFolder.name,
+            shareId = selectedFolder.shareId,
+        ).toUri(uriParser)
+
+        val target = current.target
+        oneDriveBrowserState.update {
+            it.copy(isVisible = false, errorMessage = null)
+        }
+
+        if (target == OneDrivePickerTarget.CAREGIVER_READ_WRITE) {
+            viewModelScope.launch {
+                sharedFolderBackupManager?.onFolderSelectedSuspend(folderUri)
+                    ?.onSuccess {
+                        sharedFolderBackupManager.state.value.statusMessage?.let { msg ->
+                            emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                        }
+                    }
+                    ?.onFailure {
+                        sharedFolderBackupManager.state.value.errorMessage?.let { err ->
+                            emitEffect(SystemSettingsEffect.ShowError(err))
+                        }
+                    }
+            }
+        } else {
+            onAction(SystemSettingsAction.ChildSharedFolderSelected(folderUri))
+        }
+    }
+
+    private suspend fun <T> withPickerGraphCall(
+        writeRequired: Boolean,
+        block: suspend (accessToken: String) -> T,
+    ): T {
+        val authMgr = oneDriveAuthManager
+            ?: throw OneDriveSignInRequiredException(
+                getLocalizedString(R.string.onedrive_picker_not_configured),
+            )
+        val token = authMgr.getValidAccessToken(writeRequired = writeRequired)
+        return try {
+            block(token)
+        } catch (httpErr: OneDriveGraphHttpException) {
+            if (httpErr.isUnauthorized) {
+                val refreshed = authMgr.forceRefreshAccessToken(writeRequired = writeRequired)
+                block(refreshed)
+            } else {
+                throw httpErr
+            }
+        }
+    }
+
+    private suspend fun mapOneDrivePickerError(err: Throwable): String {
+        return when {
+            err is OneDriveSignInRequiredException ->
+                getLocalizedString(R.string.shared_folder_onedrive_sign_in_required)
+            err is OneDriveGraphHttpException && err.isUnauthorized ->
+                getLocalizedString(R.string.shared_folder_onedrive_sign_in_required)
+            err is OneDriveGraphHttpException && err.isForbidden ->
+                getLocalizedString(R.string.shared_folder_error_revoked)
+            else ->
+                err.message?.takeIf { it.isNotBlank() }
+                    ?: getLocalizedString(R.string.shared_folder_setup_error)
+        }
+    }
+
     override fun onCleared() {
         languageDownloadHelper.unregister()
     }
 }
+
+private data class OneDriveBrowserInternalState(
+    val isVisible: Boolean = false,
+    val target: OneDrivePickerTarget = OneDrivePickerTarget.CAREGIVER_READ_WRITE,
+    val activeTab: OneDriveBrowseTab = OneDriveBrowseTab.MY_FILES,
+    val breadcrumbs: List<OneDriveFolderItem> = emptyList(),
+    val folders: List<OneDriveFolderItem> = emptyList(),
+    val isLoadingFolders: Boolean = false,
+    val isCreatingFolder: Boolean = false,
+    val shareLinkInput: String = "",
+    val newFolderNameInput: String = "",
+    val errorMessage: String? = null,
+)
 
 private data class GeneralSystemSettings(
     val speakOnTilePress: Boolean,

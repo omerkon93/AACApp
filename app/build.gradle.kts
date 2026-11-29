@@ -89,6 +89,21 @@ val uploadKeyPassword = resolveSigningValue(
     keystoreKey = "keyPassword",
     envKey = "MYAAC_UPLOAD_KEY_PASSWORD",
 )
+val microsoftClientId = resolveSigningValue(
+    propertyKey = "myaac.microsoftClientId",
+    keystoreKey = "microsoftClientId",
+    envKey = "MYAAC_MICROSOFT_CLIENT_ID",
+) ?: ""
+val microsoftTenantId = resolveSigningValue(
+    propertyKey = "myaac.microsoftTenantId",
+    keystoreKey = "microsoftTenantId",
+    envKey = "MYAAC_MICROSOFT_TENANT_ID",
+) ?: "common"
+val microsoftRedirectUri = resolveSigningValue(
+    propertyKey = "myaac.microsoftRedirectUri",
+    keystoreKey = "microsoftRedirectUri",
+    envKey = "MYAAC_MICROSOFT_REDIRECT_URI",
+) ?: ""
 val resolvedUploadStoreFile = uploadStoreFilePath?.let { rawPath ->
     val direct = file(rawPath)
     if (direct.isAbsolute) direct else rootProject.file(rawPath)
@@ -150,6 +165,21 @@ android {
             "String",
             "BACKEND_WEB_CLIENT_ID",
             "\"$backendWebClientId\"",
+        )
+        buildConfigField(
+            "String",
+            "MICROSOFT_CLIENT_ID",
+            "\"$microsoftClientId\"",
+        )
+        buildConfigField(
+            "String",
+            "MICROSOFT_TENANT_ID",
+            "\"$microsoftTenantId\"",
+        )
+        buildConfigField(
+            "String",
+            "MICROSOFT_REDIRECT_URI",
+            "\"$microsoftRedirectUri\"",
         )
     }
 

@@ -608,4 +608,38 @@
     <string name="system_restore_all_profiles">שחזור כל הפרופילים</string>
     <string name="system_family_plus_access_title">Family Plus</string>
     <string name="child_board_family_required">נדרש מנוי Family Plus פעיל כדי לעדכן את הלוח במכשיר הילד.</string>
+
+    <!-- Microsoft OneDrive Folder Picker & Auth -->
+    <string name="onedrive_folder_setup_options">חשבון OneDrive והגדרת תיקיות</string>
+    <string name="onedrive_child_setup_options">חשבון OneDrive וקישורי שיתוף</string>
+    <string name="onedrive_picker_caregiver_title">בחירת תיקיית OneDrive</string>
+    <string name="onedrive_picker_child_title">בחירת תיקיית OneDrive למכשיר הילד</string>
+    <string name="onedrive_picker_caregiver_subtitle">בחרו תיקייה עם הרשאת עריכה לפרסום עדכוני לוח.</string>
+    <string name="onedrive_picker_child_subtitle">בחרו תיקייה (כולל תיקייה משותפת לקריאה בלבד) לקבלת עדכוני לוח.</string>
+    <string name="onedrive_picker_sign_in_button">התחברות ל־Microsoft OneDrive</string>
+    <string name="onedrive_picker_upgrade_write_button">מתן הרשאת עריכה ב־OneDrive</string>
+    <string name="onedrive_picker_sign_out_button">התנתקות</string>
+    <string name="onedrive_picker_signed_in_as">OneDrive: %1$s</string>
+    <string name="onedrive_picker_sign_in_prompt">התחברו עם חשבון Microsoft כדי לדפדף בתיקיות OneDrive כאשר בורר התיקיות של Android אינו מציג את OneDrive.</string>
+    <string name="onedrive_picker_write_scope_prompt">פרסום לוחות דורש הרשאת עריכה ב־OneDrive. התחברו מחדש כדי להעניק הרשאת כתיבה.</string>
+    <string name="onedrive_picker_not_configured">דפדוף בתיקיות OneDrive דורש הגדרת Microsoft Entra Client ID עבור com.kon.myaacapp. הגדירו את myaac.microsoftClientId בקובץ ההגדרות של Gradle כדי לאפשר התחברות ל־Microsoft.</string>
+    <string name="onedrive_native_picker_source">OneDrive דרך MyAACApp</string>
+    <string name="onedrive_native_picker_error">לא ניתן לפתוח את התיקייה ב־OneDrive. פתחו את MyAACApp ונסו שוב.</string>
+    <string name="onedrive_picker_tab_my_files">הקבצים שלי</string>
+    <string name="onedrive_picker_tab_shared">שותפו איתי</string>
+    <string name="onedrive_picker_tab_link">קישור שיתוף</string>
+    <string name="onedrive_picker_up_button">למעלה</string>
+    <string name="onedrive_picker_refresh_button">רענון</string>
+    <string name="onedrive_picker_new_folder_label">שם תיקייה חדשה</string>
+    <string name="onedrive_picker_create_folder_button">יצירת תיקייה</string>
+    <string name="onedrive_picker_share_link_label">קישור לתיקייה משותפת ב־OneDrive</string>
+    <string name="onedrive_picker_open_link_button">פתיחת תיקייה משותפת</string>
+    <string name="onedrive_picker_empty_folders">לא נמצאו תיקיות משנה במיקום זה.</string>
+    <string name="onedrive_picker_select_subfolder_hint">פתחו או צרו תיקייה בתוך OneDrive כדי לבחור בה.</string>
+    <string name="onedrive_picker_use_this_folder">שימוש בתיקייה זו</string>
+    <string name="onedrive_picker_current_path">תיקייה: %1$s</string>
+    <string name="shared_folder_onedrive_sign_in_required">נדרשת התחברות ל־OneDrive. חברו מחדש את תיקיית OneDrive והתחברו כדי להמשיך.</string>
+    <string name="child_board_onedrive_sign_in_required">ההתחברות ל־OneDrive פגה או נדרשת מחדש. בקשו ממטפל להתחבר ולחבר מחדש את תיקיית OneDrive.</string>
+    <string name="onedrive_folder_write_permission_required">נדרשת הרשאת כתיבה כדי לפרסם לוחות לתיקיית OneDrive זו. בחרו תיקייה שבה יש לכם הרשאת עריכה.</string>
+    <string name="onedrive_browser_unavailable">לא נמצא דפדפן לפתיחת מסך ההתחברות של Microsoft.</string>
 </resources>

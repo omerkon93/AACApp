@@ -26,10 +26,13 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kon.myaacapp.R
+import com.kon.myaacapp.service.backup.onedrive.OneDriveDocumentsProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -44,6 +47,7 @@ fun SystemSettingsRoute(
     ) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
 
     val systemSettingsViewModel:
             SystemSettingsViewModel =
@@ -92,13 +96,23 @@ fun SystemSettingsRoute(
     val nativeFolderShareLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
     ) { }
+
+    fun finishNativeFolderSelection(treeUri: Uri?): Uri? {
+        val selected = OneDriveDocumentsProvider.finishFolderSelection(context, treeUri)
+        if (selected == null && OneDriveDocumentsProvider.isOneDrivePickerUri(context, treeUri)) {
+            Toast.makeText(context, R.string.onedrive_native_picker_error, Toast.LENGTH_LONG).show()
+        }
+        return selected
+    }
+
     val sharedFolderPickerLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocumentTree(),
         ) { treeUri ->
-            if (treeUri != null) {
+            val selected = finishNativeFolderSelection(treeUri)
+            if (selected != null) {
                 systemSettingsViewModel.onAction(
-                    SystemSettingsAction.SharedFolderSelected(treeUri),
+                    SystemSettingsAction.SharedFolderSelected(selected),
                 )
             }
         }
@@ -131,7 +145,7 @@ fun SystemSettingsRoute(
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.StartActivityForResult(),
         ) { result ->
-            val treeUri = result.data?.data
+            val treeUri = finishNativeFolderSelection(result.data?.data)
             if (treeUri != null) {
                 systemSettingsViewModel.onAction(
                     SystemSettingsAction.ChildSharedFolderSelected(treeUri),
@@ -165,6 +179,7 @@ fun SystemSettingsRoute(
     LaunchedEffect(
         systemSettingsViewModel,
         context,
+        resources,
         onNavigateToProfiles,
         onSystemDataChanged,
     ) {
@@ -260,6 +275,9 @@ fun SystemSettingsRoute(
                 }
 
                 SystemSettingsEffect.LaunchSharedFolderPicker -> {
+                    withContext(Dispatchers.IO) {
+                        OneDriveDocumentsProvider.beginFolderSelection(context, writeRequired = true)
+                    }
                     sharedFolderPickerLauncher.launch(null)
                 }
 
@@ -310,11 +328,30 @@ fun SystemSettingsRoute(
                 }
 
                 is SystemSettingsEffect.LaunchChildReadOnlyFolderPicker -> {
+                    withContext(Dispatchers.IO) {
+                        OneDriveDocumentsProvider.beginFolderSelection(context, writeRequired = false)
+                    }
                     childReadOnlyFolderPickerLauncher.launch(effect.intent)
                 }
 
                 is SystemSettingsEffect.LaunchCaregiverAccountSignIn -> {
                     caregiverAccountSignInLauncher.launch(effect.intent)
+                }
+
+                is SystemSettingsEffect.LaunchExternalBrowserUrl -> {
+                    val browserIntent = Intent(Intent.ACTION_VIEW, effect.url.toUri()).apply {
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                    }
+                    val opened = runCatching {
+                        context.startActivity(browserIntent)
+                    }.isSuccess
+                    if (!opened) {
+                        Toast.makeText(
+                            context,
+                            resources.getString(R.string.onedrive_browser_unavailable),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
                 }
             }
         }
