@@ -36,6 +36,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -301,14 +302,19 @@ class GoogleDriveBackupInstrumentedTest {
         val offlineRun = m55.autoBackupManager.runBackup().getOrThrow()
         assertTrue(offlineRun.createdNewSnapshot)
 
+        val expectedPath = offlineRun.snapshot.file.absolutePath
+        withTimeout(10_000L) {
+            m55.settingsRepository.drivePendingUploadPathFlow.first { it == expectedPath }
+        }
+
         // Upload attempted while offline
         val offlineResult = m55.driveManager.uploadPendingSnapshotInternal()
         assertTrue(offlineResult.isFailure)
 
         // Pending state must be persisted across restarts
         val pendingPath = m55.settingsRepository.drivePendingUploadPathFlow.first()
-        assertNotNull("Pending upload path must be persisted", pendingPath)
-        assertTrue(File(pendingPath!!).exists())
+        assertEquals(expectedPath, pendingPath)
+        assertTrue(File(expectedPath).exists())
 
         // Reconnect online
         sharedCloud.isOffline = false

@@ -207,6 +207,37 @@ class GoogleDriveBackupManagerTest {
         }
 
     @Test
+    fun m55Sender_newBackupQueuedDuringUploadRemainsPendingWhenConnectionDrops() =
+        runTest(testDispatcher) {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            try {
+                val harness = createTestHarness(scope)
+                val first = harness.createDummySnapshotZip("auto_backup_1000.zip", "first backup")
+                val second = harness.createDummySnapshotZip("auto_backup_2000.zip", "second backup")
+                harness.driveManager.setRole(DriveBackupRole.SENDER)
+                harness.driveManager.onAccountConnected("testuser@gmail.com")
+
+                harness.fakeDriveClient.onUpload = {
+                    harness.fakeDriveClient.isOffline = true
+                    harness.driveManager.queueSnapshotForUpload(second.absolutePath)
+                    harness.settingsRepository.drivePendingUploadPathFlow.first { it == second.absolutePath }
+                }
+                harness.driveManager.queueSnapshotForUpload(first.absolutePath)
+
+                assertEquals(second.absolutePath, harness.settingsRepository.drivePendingUploadPathFlow.first())
+                assertEquals(listOf(first.name), harness.fakeDriveClient.cloudFiles.map { it.fileName })
+
+                harness.fakeDriveClient.onUpload = null
+                harness.fakeDriveClient.isOffline = false
+                assertTrue(harness.driveManager.uploadPendingSnapshotInternal().isSuccess)
+                assertEquals(listOf(second.name, first.name), harness.fakeDriveClient.cloudFiles.map { it.fileName })
+                assertNull(harness.settingsRepository.drivePendingUploadPathFlow.first())
+            } finally {
+                scope.cancel()
+            }
+        }
+
+    @Test
     fun m55Sender_interruptedUploadRetried_isIdempotentAndDoesNotLeaveDuplicates() =
         runTest(testDispatcher) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -492,6 +523,7 @@ class GoogleDriveBackupManagerTest {
     private class FakeGoogleDriveClient : GoogleDriveClient {
         var email: String? = null
         var isOffline: Boolean = false
+        var onUpload: (suspend () -> Unit)? = null
         var uploadCount: Int = 0
         val cloudFiles = mutableListOf<FakeCloudFile>()
 
@@ -535,6 +567,7 @@ class GoogleDriveBackupManagerTest {
             if (isOffline) {
                 return Result.failure(IOException("Device is offline"))
             }
+            onUpload?.invoke()
             uploadCount++
             val fileId = "cloud_id_${System.nanoTime()}"
             val bytes = file.readBytes()

@@ -717,6 +717,14 @@ class SettingsRepository(
         }
     }
 
+    suspend fun clearDrivePendingUploadPathIfMatches(path: String) {
+        store.edit { preferences ->
+            if (preferences[PreferencesKeys.DRIVE_PENDING_UPLOAD_PATH] == path) {
+                preferences.remove(PreferencesKeys.DRIVE_PENDING_UPLOAD_PATH)
+            }
+        }
+    }
+
     suspend fun updateDriveLastUploadedSnapshot(fingerprint: String?, epochMs: Long?) {
         store.edit { preferences ->
             if (fingerprint == null) {

@@ -158,7 +158,7 @@ class SafSharedFolderStorageClient(
         val entries = mutableListOf<SharedFolderEntry>()
         try {
             val cursor = resolver.query(childrenUri, projection, null, null, null)
-                ?: throw SharedFolderAccessRevokedException("Provider returned null cursor for $treeUri")
+                ?: throw IOException("Provider did not return a listing for $treeUri")
             cursor.use { c ->
                 val idIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
                 val nameIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)

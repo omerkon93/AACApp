@@ -250,11 +250,6 @@ class GoogleDriveBackupManager(
     fun onNewSnapshotCreated(snapshot: AutomaticBackupSnapshot) {
         if (!BuildConfig.DEBUG) return
         val path = snapshot.file.absolutePath
-        val role = _state.value.role
-        val isConnected = _state.value.isConnected
-        if (role == DriveBackupRole.SENDER && isConnected) {
-            _state.update { it.copy(pendingUploadPath = path) }
-        }
         scope.launch(ioDispatcher) {
             val currentRole = _state.value.role.takeIf { it != DriveBackupRole.NONE }
                 ?: settingsRepository.driveBackupRoleFlow.first()
@@ -287,7 +282,6 @@ class GoogleDriveBackupManager(
     }
 
     fun queueSnapshotForUpload(filePath: String) {
-        _state.update { it.copy(pendingUploadPath = filePath) }
         scope.launch(ioDispatcher) {
             settingsRepository.updateDrivePendingUploadPath(filePath)
             DriveBackupUploadWorker.enqueue(context)
@@ -308,8 +302,7 @@ class GoogleDriveBackupManager(
                 return@withContext Result.success(null)
             }
 
-            val pendingPath = _state.value.pendingUploadPath
-                ?: settingsRepository.drivePendingUploadPathFlow.first()
+            val pendingPath = settingsRepository.drivePendingUploadPathFlow.first()
             if (pendingPath.isNullOrBlank()) {
                 return@withContext Result.success(null)
             }
@@ -317,8 +310,7 @@ class GoogleDriveBackupManager(
             val file = File(pendingPath)
             if (!file.exists() || file.length() <= 0L) {
                 Log.w(TAG, "Pending upload file $pendingPath does not exist or is empty; clearing pending state")
-                settingsRepository.updateDrivePendingUploadPath(null)
-                _state.update { it.copy(pendingUploadPath = null) }
+                settingsRepository.clearDrivePendingUploadPathIfMatches(pendingPath)
                 return@withContext Result.success(null)
             }
 
@@ -353,14 +345,13 @@ class GoogleDriveBackupManager(
             if (existingRemote != null) {
                 Log.i(TAG, "Snapshot already exists in cloud (id: ${existingRemote.fileId}); idempotency check satisfied.")
                 val now = System.currentTimeMillis()
-                settingsRepository.updateDrivePendingUploadPath(null)
+                settingsRepository.clearDrivePendingUploadPathIfMatches(pendingPath)
                 settingsRepository.updateDriveLastUploadedSnapshot(candidateFingerprint, now)
                 val upToDateMsg = resolveLocalizedString(R.string.drive_backup_status_up_to_date)
                 settingsRepository.updateDriveSyncStatus(statusMessage = upToDateMsg, errorMessage = null)
                 _state.update {
                     it.copy(
                         isUploading = false,
-                        pendingUploadPath = null,
                         lastUploadEpochMs = now,
                         formattedLastUpload = formatTimestamp(now),
                         lastUploadedFingerprint = candidateFingerprint,
@@ -390,7 +381,7 @@ class GoogleDriveBackupManager(
             Log.i(TAG, "Uploaded snapshot to cloud successfully: ${metadata.fileName} (id: ${metadata.fileId})")
 
             val uploadTime = System.currentTimeMillis()
-            settingsRepository.updateDrivePendingUploadPath(null)
+            settingsRepository.clearDrivePendingUploadPathIfMatches(pendingPath)
             settingsRepository.updateDriveLastUploadedSnapshot(candidateFingerprint, uploadTime)
             val formatted = formatTimestamp(uploadTime)
             val completedMsg = resolveLocalizedString(R.string.drive_backup_last_upload, formatted)
@@ -399,7 +390,6 @@ class GoogleDriveBackupManager(
             _state.update {
                 it.copy(
                     isUploading = false,
-                    pendingUploadPath = null,
                     lastUploadEpochMs = uploadTime,
                     formattedLastUpload = formatted,
                     lastUploadedFingerprint = candidateFingerprint,

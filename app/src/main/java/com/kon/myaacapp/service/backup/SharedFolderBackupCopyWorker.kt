@@ -59,11 +59,11 @@ class SharedFolderBackupCopyWorker(
                 Result.success()
             } else {
                 val error = copyResult.exceptionOrNull()
-                if (manager.isRetryableError(error) && runAttemptCount < 5) {
+                if (manager.isRetryableError(error)) {
                     Log.w(TAG, "Retryable error during shared folder copy; scheduling retry", error)
                     Result.retry()
                 } else {
-                    Log.e(TAG, "Non-retryable error or max retries reached during shared folder copy", error)
+                    Log.e(TAG, "Non-retryable error during shared folder copy", error)
                     Result.failure()
                 }
             }
