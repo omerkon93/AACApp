@@ -1,6 +1,8 @@
 package com.kon.myaacapp
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -357,10 +359,11 @@ class OneDriveDeviceInstrumentedTest {
                     }
                 }
 
-                // A. Unconfigured Entra Client ID shows clean setup guidance when "Connect OneDrive folder" is tapped
+                // A. Unconfigured Entra Client ID shows setup guidance from the OneDrive folder dialog.
                 composeRule.onNodeWithText("Publish a board").performScrollTo().performClick()
                 composeRule.onAllNodesWithText("Connect folder")[0].performScrollTo().assertIsDisplayed()
-                composeRule.onAllNodesWithText("Connect OneDrive folder")[0].performScrollTo().performClick()
+                composeRule.onNodeWithText("Set up a profile folder").performScrollTo().performClick()
+                composeRule.onNodeWithText("OneDrive account and folder setup").performScrollTo().performClick()
                 composeRule.onNodeWithTag("onedrive_folder_picker_dialog").assertIsDisplayed()
                 composeRule.onNode(
                     hasText("Microsoft Entra Client ID", substring = true),
@@ -382,7 +385,8 @@ class OneDriveDeviceInstrumentedTest {
                 }
 
                 // C. Open OneDrive picker on Caregiver -> select "M55 Shared Boards" -> "Use this folder" -> Publish!
-                composeRule.onAllNodesWithText("Connect OneDrive folder")[0].performScrollTo().performClick()
+                composeRule.onNodeWithText("Set up a profile folder").performScrollTo().performClick()
+                composeRule.onNodeWithText("OneDrive account and folder setup").performScrollTo().performClick()
                 composeRule.onNodeWithTag("onedrive_folder_picker_dialog").assertIsDisplayed()
                 composeRule.waitUntil(5_000) {
                     caregiverVm.state.value.oneDrivePicker.folders.any { it.name == "M55 Shared Boards" }
@@ -425,17 +429,28 @@ class OneDriveDeviceInstrumentedTest {
                     reopenedClient.hasPersistedPermission(Uri.parse(savedUri!!), writeRequired = true),
                 )
 
-                // D. Switch to Child device UI -> connect read-only OneDrive folder via "Shared with me" -> apply update!
+                // D. Connect the child with a copied OneDrive folder link and apply the update.
                 mode.value = "child"
                 composeRule.waitForIdle()
                 composeRule.onNodeWithText("Child device").performScrollTo().performClick()
-                composeRule.onAllNodesWithText("Connect OneDrive folder")[0].performScrollTo().performClick()
-                composeRule.waitUntil(5_000) {
-                    childVm.state.value.oneDrivePicker.folders.any { it.name == "M55 Shared Boards" }
+                composeRule.onNodeWithText("Connect with a OneDrive link").performScrollTo().performClick()
+                composeRule.onNodeWithText("OneDrive shared folder link").assertIsDisplayed()
+                val clipboard = application.getSystemService(ClipboardManager::class.java)
+                val previousClip = composeRule.runOnIdle {
+                    clipboard.primaryClip.also {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("OneDrive test folder", "https://1drv.ms/f/example"))
+                    }
                 }
-                composeRule.onNodeWithText("M55 Shared Boards").performClick()
-                composeRule.waitUntil(5_000) {
-                    childVm.state.value.oneDrivePicker.canSelectCurrentFolder
+                try {
+                    composeRule.onNodeWithText("Paste and open link").performScrollTo().performClick()
+                    composeRule.waitUntil(5_000) {
+                        childVm.state.value.oneDrivePicker.canSelectCurrentFolder
+                    }
+                } finally {
+                    composeRule.runOnIdle {
+                        if (previousClip != null) clipboard.setPrimaryClip(previousClip)
+                        else if (android.os.Build.VERSION.SDK_INT >= 28) clipboard.clearPrimaryClip()
+                    }
                 }
                 composeRule.onNodeWithText("Use this folder").assertIsEnabled().performClick()
 
@@ -684,10 +699,6 @@ class OneDriveDeviceInstrumentedTest {
             folder: OneDriveFolderItem,
         ): List<OneDriveFolderItem> {
             return cloud.subfolders["${folder.driveId}:${folder.itemId}"].orEmpty().toList()
-        }
-
-        override suspend fun listSharedWithMeFolders(accessToken: String): List<OneDriveFolderItem> {
-            return cloud.sharedFolders.toList()
         }
 
         override suspend fun createSubfolder(

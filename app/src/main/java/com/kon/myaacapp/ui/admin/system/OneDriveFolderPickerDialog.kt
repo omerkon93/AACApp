@@ -1,5 +1,6 @@
 package com.kon.myaacapp.ui.admin.system
 
+import android.content.ClipboardManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,8 +35,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,6 +58,8 @@ fun OneDriveFolderPickerDialog(
     isSystemBusy: Boolean,
     onAction: (SystemSettingsAction) -> Unit,
 ) {
+    val context = LocalContext.current
+    var clipboardIsEmpty by remember { mutableStateOf(false) }
     val titleRes = if (pickerState.target == OneDrivePickerTarget.CAREGIVER_READ_WRITE) {
         R.string.onedrive_picker_caregiver_title
     } else {
@@ -202,18 +210,6 @@ fun OneDriveFolderPickerDialog(
                                 enabled = !pickerState.isLoadingFolders && !pickerState.isCreatingFolder,
                             )
                             FilterChip(
-                                selected = pickerState.activeTab == OneDriveBrowseTab.SHARED_WITH_ME,
-                                onClick = {
-                                    onAction(
-                                        SystemSettingsAction.SelectOneDrivePickerTab(
-                                            OneDriveBrowseTab.SHARED_WITH_ME,
-                                        ),
-                                    )
-                                },
-                                label = { Text(stringResource(R.string.onedrive_picker_tab_shared)) },
-                                enabled = !pickerState.isLoadingFolders && !pickerState.isCreatingFolder,
-                            )
-                            FilterChip(
                                 selected = pickerState.activeTab == OneDriveBrowseTab.SHARED_LINK,
                                 onClick = {
                                     onAction(
@@ -228,9 +224,16 @@ fun OneDriveFolderPickerDialog(
                         }
 
                         if (pickerState.activeTab == OneDriveBrowseTab.SHARED_LINK) {
+                            if (pickerState.currentFolder == null) {
+                                Text(
+                                    text = stringResource(R.string.onedrive_picker_link_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                             OutlinedTextField(
                                 value = pickerState.shareLinkInput,
                                 onValueChange = {
+                                    clipboardIsEmpty = false
                                     onAction(SystemSettingsAction.UpdateOneDriveShareLink(it))
                                 },
                                 label = { Text(stringResource(R.string.onedrive_picker_share_link_label)) },
@@ -238,6 +241,29 @@ fun OneDriveFolderPickerDialog(
                                 enabled = !pickerState.isLoadingFolders,
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            if (clipboardIsEmpty) {
+                                Text(
+                                    text = stringResource(R.string.onedrive_picker_empty_clipboard),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                    val link = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
+                                        ?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
+                                    clipboardIsEmpty = link.isEmpty()
+                                    if (link.isNotEmpty()) {
+                                        onAction(SystemSettingsAction.UpdateOneDriveShareLink(link))
+                                        onAction(SystemSettingsAction.ResolveOneDriveShareLinkClicked)
+                                    }
+                                },
+                                enabled = !pickerState.isLoadingFolders && !isSystemBusy,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.onedrive_picker_paste_and_open))
+                            }
                             OutlinedButton(
                                 onClick = {
                                     onAction(SystemSettingsAction.ResolveOneDriveShareLinkClicked)

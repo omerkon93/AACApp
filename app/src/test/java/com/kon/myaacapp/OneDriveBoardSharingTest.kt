@@ -257,21 +257,17 @@ class OneDriveBoardSharingTest {
             val graphServer = SimpleLoopbackHttpServer { path, headers ->
                 graphAuthHeaders += headers["authorization"]
                 when {
-                    path.startsWith("/v1.0/me/drive/sharedWithMe") -> {
+                    path.startsWith("/v1.0/shares/") && path.endsWith("/driveItem") -> {
                         val body = """
                             {
-                              "value": [
-                                {
-                                  "id": "shortcut_local_id",
-                                  "name": "Noa Shared Folder",
-                                  "remoteItem": {
-                                    "id": "REAL_SHARED_FOLDER_ID",
-                                    "name": "Noa Shared Folder",
-                                    "folder": { "childCount": 2 },
-                                    "parentReference": { "driveId": "OWNER_DRIVE_99" }
-                                  }
-                                }
-                              ]
+                              "id": "shortcut_local_id",
+                              "name": "Noa Shared Folder",
+                              "remoteItem": {
+                                "id": "REAL_SHARED_FOLDER_ID",
+                                "name": "Noa Shared Folder",
+                                "folder": { "childCount": 2 },
+                                "parentReference": { "driveId": "OWNER_DRIVE_99" }
+                              }
                             }
                         """.trimIndent().toByteArray(Charsets.UTF_8)
                         LoopbackHttpResponse(statusCode = 200, body = body)
@@ -291,11 +287,10 @@ class OneDriveBoardSharingTest {
                     baseUrl = "http://127.0.0.1:${graphServer.port}/v1.0",
                     ioDispatcher = Dispatchers.Unconfined,
                 )
-                val shared = api.listSharedWithMeFolders("secret_graph_bearer")
-                assertEquals(1, shared.size)
-                assertEquals("OWNER_DRIVE_99", shared[0].driveId)
-                assertEquals("REAL_SHARED_FOLDER_ID", shared[0].itemId)
-                assertEquals("Noa Shared Folder", shared[0].name)
+                val shared = api.resolveShareLink("secret_graph_bearer", "https://1drv.ms/f/example")
+                assertEquals("OWNER_DRIVE_99", shared.driveId)
+                assertEquals("REAL_SHARED_FOLDER_ID", shared.itemId)
+                assertEquals("Noa Shared Folder", shared.name)
 
                 val downloaded = tempFolder.newFile("downloaded_board.zip")
                 api.downloadFileToLocal(
@@ -560,6 +555,7 @@ class OneDriveBoardSharingTest {
 
                 val app = mock(Application::class.java)
                 whenever(app.applicationContext).thenReturn(stack.context)
+                whenever(app.getString(R.string.onedrive_picker_invalid_link)).thenReturn("Enter a complete link")
                 val langHelper = mock(LanguageDownloadHelper::class.java)
                 whenever(langHelper.downloadStatus).thenReturn(MutableStateFlow(DownloadStatus.Idle))
 
@@ -605,16 +601,23 @@ class OneDriveBoardSharingTest {
                     assertFalse(viewModel.state.value.oneDrivePicker.isVisible)
                     assertEquals("AAC Family Sync", stack.settingsRepository.sharedFolderDisplayNameFlow.first())
 
-                    // 3. Open Child OneDrive picker -> defaults to SHARED_WITH_ME, open shared folder & confirm
+                    // 3. The child picker opens on the shared-link field.
                     viewModel.onAction(
                         SystemSettingsAction.OpenOneDrivePickerClicked(
                             OneDrivePickerTarget.CHILD_READ_ONLY,
                         ),
                     )
-                    assertEquals(OneDriveBrowseTab.SHARED_WITH_ME, viewModel.state.value.oneDrivePicker.activeTab)
-                    assertEquals(listOf("Therapist Shared Folder"), viewModel.state.value.oneDrivePicker.folders.map { it.name })
-
-                    viewModel.onAction(SystemSettingsAction.OpenOneDriveSubfolder(existingShared))
+                    assertEquals(OneDriveBrowseTab.SHARED_LINK, viewModel.state.value.oneDrivePicker.activeTab)
+                    assertFalse(viewModel.state.value.oneDrivePicker.canSelectCurrentFolder)
+                    viewModel.onAction(SystemSettingsAction.UpdateOneDriveShareLink("https://1drv.ms/f/example"))
+                    viewModel.onAction(SystemSettingsAction.ResolveOneDriveShareLinkClicked)
+                    assertEquals(existingShared.name, viewModel.state.value.oneDrivePicker.currentFolder?.name)
+                    viewModel.onAction(SystemSettingsAction.UpdateOneDriveShareLink("invalid link"))
+                    assertFalse(viewModel.state.value.oneDrivePicker.canSelectCurrentFolder)
+                    viewModel.onAction(SystemSettingsAction.ResolveOneDriveShareLinkClicked)
+                    assertEquals("Enter a complete link", viewModel.state.value.oneDrivePicker.errorMessage)
+                    viewModel.onAction(SystemSettingsAction.UpdateOneDriveShareLink("https://1drv.ms/f/example"))
+                    viewModel.onAction(SystemSettingsAction.ResolveOneDriveShareLinkClicked)
                     assertTrue(viewModel.state.value.oneDrivePicker.canSelectCurrentFolder)
                     viewModel.onAction(SystemSettingsAction.ConfirmCurrentOneDriveFolderClicked)
 
@@ -760,11 +763,6 @@ class OneDriveBoardSharingTest {
         ): List<OneDriveFolderItem> {
             checkRead()
             return cloud.subfoldersByParentKey["${folder.driveId}:${folder.itemId}"].orEmpty().toList()
-        }
-
-        override suspend fun listSharedWithMeFolders(accessToken: String): List<OneDriveFolderItem> {
-            checkRead()
-            return cloud.sharedWithMeFolders.toList()
         }
 
         override suspend fun createSubfolder(

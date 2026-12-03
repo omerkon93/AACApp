@@ -13,13 +13,19 @@ import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import com.kon.myaacapp.R
+import com.kon.myaacapp.app.AppContainer
 import com.kon.myaacapp.app.MyApplication
 import kotlinx.coroutines.runBlocking
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.UUID
 
-/** Browses folders for the system picker. The app handles file access after selection. */
+/** Exposes OneDrive folders to the system picker. The app handles file access after selection. */
 class OneDriveDocumentsProvider : DocumentsProvider() {
+    private val container: AppContainer
+        get() = (context?.applicationContext as? MyApplication)?.appContainer
+            ?: throw FileNotFoundException()
+
     override fun onCreate(): Boolean = true
 
     override fun queryRoots(projection: Array<out String>?): Cursor =
@@ -34,8 +40,9 @@ class OneDriveDocumentsProvider : DocumentsProvider() {
         }
 
     override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor {
-        val folder = activeSession()?.find(documentId) ?: throw FileNotFoundException()
-        return MatrixCursor(projection ?: documentColumns).apply { addFolder(folder) }
+        val session = activeSession() ?: throw FileNotFoundException()
+        val folder = session.find(documentId) ?: throw FileNotFoundException()
+        return MatrixCursor(projection ?: documentColumns).apply { addFolder(folder, session.writeRequired) }
     }
 
     override fun queryChildDocuments(
@@ -45,28 +52,14 @@ class OneDriveDocumentsProvider : DocumentsProvider() {
     ): Cursor {
         val session = activeSession() ?: throw FileNotFoundException()
         val parent = session.find(parentDocumentId) ?: throw FileNotFoundException()
-        val container = (context?.applicationContext as? MyApplication)?.appContainer
-            ?: throw FileNotFoundException()
-
         val cursor = MatrixCursor(projection ?: documentColumns)
+        context?.let { cursor.setNotificationUri(it.contentResolver, childrenUri(it, parentDocumentId)) }
         try {
-            val folders = runBlocking {
-                val auth = container.oneDriveAuthManager
-                val graph = container.oneDriveGraphApi
-                suspend fun listFolders(token: String): List<OneDriveFolderItem> {
-                    val folder = parent.item ?: graph.getMyDriveRoot(token)
-                    return graph.listSubfolders(token, folder)
-                }
-                val token = auth.getValidAccessToken(writeRequired = session.writeRequired)
-                try {
-                    listFolders(token)
-                } catch (error: OneDriveGraphHttpException) {
-                    if (!error.isUnauthorized) throw error
-                    listFolders(auth.forceRefreshAccessToken(writeRequired = session.writeRequired))
-                }
+            val folders = withFolder(session, parent) { graph, token, folder ->
+                graph.listSubfolders(token, folder)
             }
             if (activeSession() === session) {
-                session.children(parent, folders).forEach { cursor.addFolder(it) }
+                session.children(parent, folders).forEach { cursor.addFolder(it, session.writeRequired) }
             }
         } catch (_: Exception) {
             cursor.setExtras(Bundle().apply {
@@ -74,6 +67,42 @@ class OneDriveDocumentsProvider : DocumentsProvider() {
             })
         }
         return cursor
+    }
+
+    override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
+        val session = activeSession() ?: throw FileNotFoundException()
+        if (!session.writeRequired) throw SecurityException("This OneDrive picker session is read-only")
+        require(mimeType == Document.MIME_TYPE_DIR) { "Only folders can be created in this picker" }
+        val parent = session.find(parentDocumentId) ?: throw FileNotFoundException()
+        val created = try {
+            withFolder(session, parent) { graph, token, folder ->
+                graph.createSubfolder(token, folder, displayName)
+            }
+        } catch (error: IOException) {
+            throw FileNotFoundException("Couldn't create the OneDrive folder").apply { initCause(error) }
+        }
+        val document = session.children(parent, listOf(created)).single()
+        context?.let { it.contentResolver.notifyChange(childrenUri(it, parentDocumentId), null) }
+        return document.id
+    }
+
+    private fun <T> withFolder(
+        session: PickerSession,
+        parent: PickerFolder,
+        action: suspend (OneDriveGraphApi, String, OneDriveFolderItem) -> T,
+    ): T = runBlocking {
+        val auth = container.oneDriveAuthManager
+        val graph = container.oneDriveGraphApi
+        suspend fun call(token: String): T {
+            val folder = parent.item ?: graph.getMyDriveRoot(token)
+            return action(graph, token, folder)
+        }
+        try {
+            call(auth.getValidAccessToken(writeRequired = session.writeRequired))
+        } catch (error: OneDriveGraphHttpException) {
+            if (!error.isUnauthorized) throw error
+            call(auth.forceRefreshAccessToken(writeRequired = session.writeRequired))
+        }
     }
 
     override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean =
@@ -85,12 +114,14 @@ class OneDriveDocumentsProvider : DocumentsProvider() {
         signal: CancellationSignal?,
     ): ParcelFileDescriptor = throw FileNotFoundException()
 
-    private fun MatrixCursor.addFolder(folder: PickerFolder) {
+    private fun MatrixCursor.addFolder(folder: PickerFolder, writable: Boolean) {
+        val selectionFlags = if (folder.item == null) Document.FLAG_DIR_BLOCKS_OPEN_DOCUMENT_TREE else 0
+        val creationFlags = if (writable) Document.FLAG_DIR_SUPPORTS_CREATE else 0
         newRow()
             .add(Document.COLUMN_DOCUMENT_ID, folder.id)
             .add(Document.COLUMN_DISPLAY_NAME, folder.item?.name ?: context?.getString(R.string.onedrive_native_picker_source))
             .add(Document.COLUMN_MIME_TYPE, Document.MIME_TYPE_DIR)
-            .add(Document.COLUMN_FLAGS, if (folder.item == null) Document.FLAG_DIR_BLOCKS_OPEN_DOCUMENT_TREE else 0)
+            .add(Document.COLUMN_FLAGS, selectionFlags or creationFlags)
     }
 
     private data class PickerFolder(
@@ -163,6 +194,9 @@ class OneDriveDocumentsProvider : DocumentsProvider() {
 
         fun isOneDrivePickerUri(context: Context, uri: Uri?): Boolean =
             uri?.authority == context.packageName + AUTHORITY_SUFFIX
+
+        private fun childrenUri(context: Context, parentDocumentId: String): Uri =
+            DocumentsContract.buildChildDocumentsUri(context.packageName + AUTHORITY_SUFFIX, parentDocumentId)
 
         private fun notifyRootsChanged(context: Context) {
             context.contentResolver.notifyChange(

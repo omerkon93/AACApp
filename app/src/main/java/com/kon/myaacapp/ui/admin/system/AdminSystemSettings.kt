@@ -1520,7 +1520,7 @@ private fun FamilyPlusBoardSharingCard(
                             }
                         }
                     }
-                    TextButton(
+                    OutlinedButton(
                         onClick = {
                             onAction(
                                 SystemSettingsAction.OpenOneDrivePickerClicked(

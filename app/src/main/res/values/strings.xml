@@ -551,7 +551,7 @@
 
     <!-- Microsoft OneDrive Folder Picker & Auth -->
     <string name="onedrive_folder_setup_options">חשבון OneDrive והגדרת תיקיות</string>
-    <string name="onedrive_child_setup_options">חשבון OneDrive וקישורי שיתוף</string>
+    <string name="onedrive_child_setup_options">חיבור באמצעות קישור OneDrive</string>
     <string name="google_drive_board_mobile_data">העלאת לוחות ל־Google Drive דרך נתונים סלולריים</string>
     <string name="google_drive_board_mobile_data_help">כשהאפשרות פעילה, פרסום הלוח מתבצע ישירות לתיקיית Google Drive שאישרתם. כשהאפשרות כבויה, פרסום הלוח מתבצע לתיקייה שחוברה דרך Android.</string>
     <string name="google_drive_board_selected_folder">תיקיית הפרסום ב־Google Drive: %1$s</string>
@@ -573,7 +573,6 @@
     <string name="onedrive_native_picker_source">OneDrive דרך MyAACApp</string>
     <string name="onedrive_native_picker_error">לא ניתן לפתוח את התיקייה ב־OneDrive. פתחו את MyAACApp ונסו שוב.</string>
     <string name="onedrive_picker_tab_my_files">הקבצים שלי</string>
-    <string name="onedrive_picker_tab_shared">שותפו איתי</string>
     <string name="onedrive_picker_tab_link">קישור שיתוף</string>
     <string name="onedrive_picker_up_button">למעלה</string>
     <string name="onedrive_picker_refresh_button">רענון</string>
@@ -581,6 +580,11 @@
     <string name="onedrive_picker_create_folder_button">יצירת תיקייה</string>
     <string name="onedrive_picker_share_link_label">קישור לתיקייה משותפת ב־OneDrive</string>
     <string name="onedrive_picker_open_link_button">פתיחת תיקייה משותפת</string>
+    <string name="onedrive_picker_paste_and_open">הדבקה ופתיחת קישור</string>
+    <string name="onedrive_picker_link_hint">העתיקו את הקישור לתיקייה המשותפת ב־OneDrive ולחצו על ״הדבקה ופתיחת קישור״.</string>
+    <string name="onedrive_picker_empty_clipboard">תחילה העתיקו קישור לתיקייה ב־OneDrive.</string>
+    <string name="onedrive_picker_invalid_link">הזינו קישור מלא לתיקייה ב־OneDrive.</string>
+    <string name="onedrive_picker_link_unavailable">לא ניתן לפתוח את הקישור לתיקייה. העתיקו אותו שוב מ־OneDrive ובדקו שהתיקייה שותפה עם חשבון זה.</string>
     <string name="onedrive_picker_empty_folders">לא נמצאו תיקיות משנה במיקום זה.</string>
     <string name="onedrive_picker_select_subfolder_hint">פתחו או צרו תיקייה בתוך OneDrive כדי לבחור בה.</string>
     <string name="onedrive_picker_use_this_folder">שימוש בתיקייה זו</string>

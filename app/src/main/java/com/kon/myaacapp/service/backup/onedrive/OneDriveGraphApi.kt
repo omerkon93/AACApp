@@ -40,7 +40,6 @@ interface OneDriveGraphApi {
     suspend fun getFolderMetadata(accessToken: String, ref: OneDriveFolderRef): OneDriveFolderItem
     suspend fun resolveShareLink(accessToken: String, shareUrl: String): OneDriveFolderItem
     suspend fun listSubfolders(accessToken: String, folder: OneDriveFolderItem): List<OneDriveFolderItem>
-    suspend fun listSharedWithMeFolders(accessToken: String): List<OneDriveFolderItem>
     suspend fun createSubfolder(
         accessToken: String,
         parent: OneDriveFolderItem,
@@ -175,15 +174,6 @@ class HttpOneDriveGraphApi(
             parseFolderItem(itemObj, fallbackDriveId = folder.driveId, shareId = null)
         }.sortedBy { it.name.lowercase() }
     }
-
-    override suspend fun listSharedWithMeFolders(accessToken: String): List<OneDriveFolderItem> =
-        withContext(ioDispatcher) {
-            val url = "$baseUrl/me/drive/sharedWithMe?allowexternal=true"
-            val items = fetchPagedItems(url, accessToken)
-            items.mapNotNull { itemObj ->
-                parseFolderItem(itemObj, fallbackDriveId = null, shareId = null, forceShared = true)
-            }.sortedBy { it.name.lowercase() }
-        }
 
     override suspend fun createSubfolder(
         accessToken: String,

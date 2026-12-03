@@ -48,13 +48,13 @@ data class OneDrivePickerUiState(
     val canNavigateUp: Boolean
         get() = when (activeTab) {
             OneDriveBrowseTab.MY_FILES -> breadcrumbs.size > 1
-            OneDriveBrowseTab.SHARED_WITH_ME, OneDriveBrowseTab.SHARED_LINK -> breadcrumbs.isNotEmpty()
+            OneDriveBrowseTab.SHARED_LINK -> breadcrumbs.isNotEmpty()
         }
 
     val canSelectCurrentFolder: Boolean
         get() = !isLoadingFolders && !isCreatingFolder && when (activeTab) {
             OneDriveBrowseTab.MY_FILES -> breadcrumbs.size >= 2
-            OneDriveBrowseTab.SHARED_WITH_ME, OneDriveBrowseTab.SHARED_LINK -> breadcrumbs.isNotEmpty()
+            OneDriveBrowseTab.SHARED_LINK -> breadcrumbs.isNotEmpty()
         }
 
     val canCreateSubfolder: Boolean

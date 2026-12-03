@@ -59,6 +59,7 @@ import com.kon.myaacapp.service.backup.onedrive.OneDriveGraphHttpException
 import com.kon.myaacapp.service.backup.onedrive.OneDrivePickerTarget
 import com.kon.myaacapp.service.backup.onedrive.OneDriveSignInRequiredException
 import kotlinx.coroutines.CancellationException
+import java.net.URI
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -252,7 +253,7 @@ class SystemSettingsViewModel(
                         browser.breadcrumbs.isEmpty() &&
                         browser.activeTab != OneDriveBrowseTab.SHARED_LINK
                     ) {
-                        loadOneDriveTabRoot(browser.activeTab)
+                        loadOneDriveRoot()
                     }
                 }
             }
@@ -1181,7 +1182,7 @@ class SystemSettingsViewModel(
                     )
                 }
                 if (action.tab != OneDriveBrowseTab.SHARED_LINK && canBrowseOneDriveNow()) {
-                    loadOneDriveTabRoot(action.tab)
+                    loadOneDriveRoot()
                 }
             }
 
@@ -1209,7 +1210,12 @@ class SystemSettingsViewModel(
 
             is SystemSettingsAction.UpdateOneDriveShareLink -> {
                 oneDriveBrowserState.update {
-                    it.copy(shareLinkInput = action.link, errorMessage = null)
+                    it.copy(
+                        shareLinkInput = action.link,
+                        breadcrumbs = emptyList(),
+                        folders = emptyList(),
+                        errorMessage = null,
+                    )
                 }
             }
 
@@ -1618,7 +1624,7 @@ class SystemSettingsViewModel(
         oneDriveAuthManager?.clearError()
         oneDriveAuthManager?.refreshStateFromStore()
         val initialTab = if (target == OneDrivePickerTarget.CHILD_READ_ONLY) {
-            OneDriveBrowseTab.SHARED_WITH_ME
+            OneDriveBrowseTab.SHARED_LINK
         } else {
             OneDriveBrowseTab.MY_FILES
         }
@@ -1629,12 +1635,12 @@ class SystemSettingsViewModel(
             activeTab = initialTab,
         )
 
-        if (canBrowseOneDriveNow(target)) {
-            loadOneDriveTabRoot(initialTab)
+        if (initialTab == OneDriveBrowseTab.MY_FILES && canBrowseOneDriveNow(target)) {
+            loadOneDriveRoot()
         }
     }
 
-    private fun loadOneDriveTabRoot(tab: OneDriveBrowseTab) {
+    private fun loadOneDriveRoot() {
         val graph = oneDriveGraphApi ?: return
         val writeRequired = oneDriveBrowserState.value.target ==
             OneDrivePickerTarget.CAREGIVER_READ_WRITE
@@ -1643,42 +1649,12 @@ class SystemSettingsViewModel(
                 it.copy(isLoadingFolders = true, errorMessage = null)
             }
             try {
-                when (tab) {
-                    OneDriveBrowseTab.MY_FILES -> {
-                        val (root, children) = withPickerGraphCall(writeRequired) { token ->
-                            val rootFolder = graph.getMyDriveRoot(token)
-                            val subfolders = graph.listSubfolders(token, rootFolder)
-                            rootFolder to subfolders
-                        }
-                        oneDriveBrowserState.update {
-                            it.copy(
-                                isLoadingFolders = false,
-                                breadcrumbs = listOf(root),
-                                folders = children,
-                                errorMessage = null,
-                            )
-                        }
-                    }
-
-                    OneDriveBrowseTab.SHARED_WITH_ME -> {
-                        val sharedFolders = withPickerGraphCall(writeRequired = false) { token ->
-                            graph.listSharedWithMeFolders(token)
-                        }
-                        oneDriveBrowserState.update {
-                            it.copy(
-                                isLoadingFolders = false,
-                                breadcrumbs = emptyList(),
-                                folders = sharedFolders,
-                                errorMessage = null,
-                            )
-                        }
-                    }
-
-                    OneDriveBrowseTab.SHARED_LINK -> {
-                        oneDriveBrowserState.update {
-                            it.copy(isLoadingFolders = false)
-                        }
-                    }
+                val (root, children) = withPickerGraphCall(writeRequired) { token ->
+                    val rootFolder = graph.getMyDriveRoot(token)
+                    rootFolder to graph.listSubfolders(token, rootFolder)
+                }
+                oneDriveBrowserState.update {
+                    it.copy(isLoadingFolders = false, breadcrumbs = listOf(root), folders = children, errorMessage = null)
                 }
             } catch (ce: CancellationException) {
                 throw ce
@@ -1761,8 +1737,6 @@ class SystemSettingsViewModel(
                     }
                 }
             }
-        } else if (current.activeTab == OneDriveBrowseTab.SHARED_WITH_ME) {
-            loadOneDriveTabRoot(OneDriveBrowseTab.SHARED_WITH_ME)
         } else {
             oneDriveBrowserState.update {
                 it.copy(breadcrumbs = emptyList(), folders = emptyList(), errorMessage = null)
@@ -1796,7 +1770,7 @@ class SystemSettingsViewModel(
                 }
             }
         } else if (current.activeTab != OneDriveBrowseTab.SHARED_LINK) {
-            loadOneDriveTabRoot(current.activeTab)
+            loadOneDriveRoot()
         }
     }
 
@@ -1841,10 +1815,18 @@ class SystemSettingsViewModel(
 
     private fun resolveOneDriveShareLink() {
         val graph = oneDriveGraphApi ?: return
-        val rawLink = oneDriveBrowserState.value.shareLinkInput.trim()
+        val current = oneDriveBrowserState.value
+        if (current.isLoadingFolders || current.activeTab != OneDriveBrowseTab.SHARED_LINK) return
+        val rawLink = current.shareLinkInput.trim()
         if (rawLink.isEmpty()) return
 
         viewModelScope.launch {
+            val uri = runCatching { URI(rawLink) }.getOrNull()
+            if (uri?.scheme?.lowercase() !in setOf("https", "http") || uri?.host.isNullOrBlank()) {
+                val message = getLocalizedString(R.string.onedrive_picker_invalid_link)
+                oneDriveBrowserState.update { it.copy(errorMessage = message) }
+                return@launch
+            }
             oneDriveBrowserState.update {
                 it.copy(isLoadingFolders = true, errorMessage = null)
             }
@@ -1855,6 +1837,7 @@ class SystemSettingsViewModel(
                     folder to children
                 }
                 oneDriveBrowserState.update {
+                    if (!it.isVisible || it.activeTab != OneDriveBrowseTab.SHARED_LINK) return@update it
                     it.copy(
                         isLoadingFolders = false,
                         breadcrumbs = listOf(resolved),
@@ -1865,8 +1848,13 @@ class SystemSettingsViewModel(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (err: Throwable) {
-                val msg = mapOneDrivePickerError(err)
+                val msg = if (err is OneDriveGraphHttpException && (err.statusCode == 400 || err.isNotFound)) {
+                    getLocalizedString(R.string.onedrive_picker_link_unavailable)
+                } else {
+                    mapOneDrivePickerError(err)
+                }
                 oneDriveBrowserState.update {
+                    if (!it.isVisible || it.activeTab != OneDriveBrowseTab.SHARED_LINK) return@update it
                     it.copy(isLoadingFolders = false, errorMessage = msg)
                 }
             }

@@ -551,7 +551,7 @@
 
     <!-- Microsoft OneDrive Folder Picker & Auth -->
     <string name="onedrive_folder_setup_options">OneDrive account and folder setup</string>
-    <string name="onedrive_child_setup_options">OneDrive account and shared links</string>
+    <string name="onedrive_child_setup_options">Connect with a OneDrive link</string>
     <string name="google_drive_board_mobile_data">Allow Google Drive board uploads over mobile data</string>
     <string name="google_drive_board_mobile_data_help">When turned on, Publish Board uploads directly to the Google Drive folder you authorize. When turned off, Publish Board uses the folder connected through Android.</string>
     <string name="google_drive_board_selected_folder">Google Drive publishing folder: %1$s</string>
@@ -573,7 +573,6 @@
     <string name="onedrive_native_picker_source">OneDrive via MyAACApp</string>
     <string name="onedrive_native_picker_error">Could not open the OneDrive folder. Open MyAACApp and try again.</string>
     <string name="onedrive_picker_tab_my_files">My OneDrive</string>
-    <string name="onedrive_picker_tab_shared">Shared with me</string>
     <string name="onedrive_picker_tab_link">Shared link</string>
     <string name="onedrive_picker_up_button">Up</string>
     <string name="onedrive_picker_refresh_button">Refresh</string>
@@ -581,6 +580,11 @@
     <string name="onedrive_picker_create_folder_button">Create folder</string>
     <string name="onedrive_picker_share_link_label">OneDrive shared folder link</string>
     <string name="onedrive_picker_open_link_button">Open shared folder</string>
+    <string name="onedrive_picker_paste_and_open">Paste and open link</string>
+    <string name="onedrive_picker_link_hint">Copy the shared folder’s link in OneDrive, then tap Paste and open link.</string>
+    <string name="onedrive_picker_empty_clipboard">Copy a OneDrive folder link first.</string>
+    <string name="onedrive_picker_invalid_link">Enter a complete OneDrive folder link.</string>
+    <string name="onedrive_picker_link_unavailable">Couldn’t open this folder link. Copy it again from OneDrive and check that it was shared with this account.</string>
     <string name="onedrive_picker_empty_folders">No subfolders found here.</string>
     <string name="onedrive_picker_select_subfolder_hint">Open or create a folder inside OneDrive to select it.</string>
     <string name="onedrive_picker_use_this_folder">Use this folder</string>

@@ -27,7 +27,6 @@ enum class OneDrivePickerTarget {
 
 enum class OneDriveBrowseTab {
     MY_FILES,
-    SHARED_WITH_ME,
     SHARED_LINK,
 }
 
