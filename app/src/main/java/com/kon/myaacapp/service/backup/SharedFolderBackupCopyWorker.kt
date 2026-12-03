@@ -2,7 +2,6 @@ package com.kon.myaacapp.service.backup
 
 import android.content.Context
 import android.util.Log
-import androidx.annotation.VisibleForTesting
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -22,9 +21,6 @@ class SharedFolderBackupCopyWorker(
     companion object {
         private const val TAG = "SharedFolderCopyWorker"
         const val WORK_NAME = "myaac_shared_folder_backup_copy"
-
-        @VisibleForTesting
-        internal var overrideSharedFolderBackupManagerForTesting: SharedFolderBackupManager? = null
 
         fun enqueue(context: Context) {
             runCatching {
@@ -49,10 +45,8 @@ class SharedFolderBackupCopyWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
-            val manager = overrideSharedFolderBackupManagerForTesting ?: run {
-                val app = applicationContext as? MyApplication ?: return@withContext Result.failure()
-                app.appContainer.sharedFolderBackupManager
-            }
+            val app = applicationContext as? MyApplication ?: return@withContext Result.failure()
+            val manager = app.appContainer.sharedFolderBackupManager
 
             val copyResult = manager.copyPendingSnapshotInternal()
             if (copyResult.isSuccess) {

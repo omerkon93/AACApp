@@ -145,6 +145,8 @@ data class ChildBoardUiState(
 }
 
 data class CaregiverBoardSharingState(
+    val googleDriveBoardFolderName: String? = null,
+    val allowGoogleDriveBoardMobileData: Boolean = false,
     val isPublishing: Boolean = false,
     val isImportingTherapistProfile: Boolean = false,
     val isConfiguringChildFolder: Boolean = false,

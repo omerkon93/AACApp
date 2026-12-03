@@ -2,6 +2,7 @@ package com.kon.myaacapp.data.billing
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.kon.myaacapp.domain.entitlement.CaregiverSeatRole
 import com.kon.myaacapp.domain.entitlement.ProfilePlanTier
 import com.kon.myaacapp.domain.entitlement.SubscriptionBillingState
@@ -62,15 +63,15 @@ class SharedPrefsFamilyEntitlementCache(
     }
 
     override fun writeVerified(record: CachedFamilyEntitlement) {
-        prefs.edit()
-            .putString(KEY_TIER, record.tier.name)
-            .putString(KEY_SUBSCRIPTION_STATE, record.subscriptionState.name)
-            .putBoolean(KEY_AUTO_RENEWING, record.isAutoRenewing)
-            .putString(KEY_PRODUCT_ID, record.productId)
-            .putLong(KEY_LAST_VERIFIED_MS, record.lastVerifiedEpochMs)
-            .putString(KEY_SEAT_ROLE, record.caregiverSeatRole.name)
-            .putBoolean(KEY_IS_SERVER_VERIFIED, record.isServerVerified)
-            .apply()
+        prefs.edit {
+            putString(KEY_TIER, record.tier.name)
+            putString(KEY_SUBSCRIPTION_STATE, record.subscriptionState.name)
+            putBoolean(KEY_AUTO_RENEWING, record.isAutoRenewing)
+            putString(KEY_PRODUCT_ID, record.productId)
+            putLong(KEY_LAST_VERIFIED_MS, record.lastVerifiedEpochMs)
+            putString(KEY_SEAT_ROLE, record.caregiverSeatRole.name)
+            putBoolean(KEY_IS_SERVER_VERIFIED, record.isServerVerified)
+        }
     }
 
     private companion object {

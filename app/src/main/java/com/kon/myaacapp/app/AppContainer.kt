@@ -4,6 +4,7 @@ import com.kon.myaacapp.domain.service.AppStartupCoordinator
 import com.kon.myaacapp.service.backup.AutomaticBackupManager
 import com.kon.myaacapp.service.backup.BackupService
 import com.kon.myaacapp.service.backup.BoardSharingManager
+import com.kon.myaacapp.service.backup.GoogleDriveBoardStorageClient
 import com.kon.myaacapp.service.backup.CompositeSharedFolderStorageClient
 import com.kon.myaacapp.service.backup.GoogleDriveBackupManager
 import com.kon.myaacapp.service.backup.GoogleDriveClient
@@ -187,10 +188,13 @@ class AppContainer(
             graphApi = oneDriveGraphApi,
         )
 
+    val googleDriveBoardStorageClient by lazy { GoogleDriveBoardStorageClient(application) }
+
     val sharedFolderStorageClient: SharedFolderStorageClient =
         CompositeSharedFolderStorageClient(
             safClient = SafSharedFolderStorageClient(application),
             oneDriveClient = oneDriveSharedFolderStorageClient,
+            googleDriveBoardClient = googleDriveBoardStorageClient,
         )
 
     val sharedFolderBackupManager: SharedFolderBackupManager =

@@ -42,6 +42,8 @@ sealed interface SystemSettingsEffect {
 
     data object LaunchSharedFolderPicker : SystemSettingsEffect
 
+    data class LaunchGoogleDriveBoardFolderPicker(val intent: android.app.PendingIntent) : SystemSettingsEffect
+
     data class OpenDriveFolderSharing(
         val folder: Uri,
         val folderName: String?,

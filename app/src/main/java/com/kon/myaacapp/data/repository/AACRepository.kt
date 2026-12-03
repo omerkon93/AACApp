@@ -222,8 +222,6 @@ class AACRepository(
                 "Failed to load tile definitions",
                 error,
             )
-
-            Unit
         }
     }
 

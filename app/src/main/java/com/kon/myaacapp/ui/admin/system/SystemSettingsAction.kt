@@ -107,6 +107,12 @@ sealed interface SystemSettingsAction {
 
     data object ChooseSharedFolderClicked : SystemSettingsAction
 
+    data class SetGoogleDriveBoardMobileData(val enabled: Boolean) : SystemSettingsAction
+
+    data object ChooseGoogleDriveBoardFolder : SystemSettingsAction
+
+    data class GoogleDriveBoardFolderResult(val data: android.content.Intent) : SystemSettingsAction
+
     data class ShareFolderInDrive(val recipient: String) : SystemSettingsAction
 
     data class SharedFolderSelected(

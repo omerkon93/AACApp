@@ -27,6 +27,7 @@ import org.mockito.Mockito.*
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -62,17 +63,17 @@ class LanguageDownloadHelperTest {
         Dispatchers.resetMain()
     }
 
-    private fun <T> mockTask(result: T): Task<T> {
-        val task = mock(Task::class.java) as Task<T>
+    private inline fun <reified T> mockTask(result: T): Task<T> {
+        val task: Task<T> = mock()
         whenever(task.addOnSuccessListener(any())).thenAnswer { invocation ->
-            val listener = invocation.arguments[0] as OnSuccessListener<T>
+            val listener = invocation.getArgument<OnSuccessListener<T>>(0)
             listener.onSuccess(result)
             task
         }
 
         // Mock getSessionState for session IDs (Integers)
         if (result is Int) {
-            val sessionStateTask = mock(Task::class.java) as Task<SplitInstallSessionState>
+            val sessionStateTask: Task<SplitInstallSessionState> = mock()
             whenever(splitInstallManager.getSessionState(result)).thenReturn(sessionStateTask)
             whenever(sessionStateTask.addOnSuccessListener(any())).thenReturn(sessionStateTask)
         }

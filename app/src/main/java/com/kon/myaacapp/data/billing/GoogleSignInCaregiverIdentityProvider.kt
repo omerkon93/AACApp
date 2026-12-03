@@ -3,6 +3,7 @@ package com.kon.myaacapp.data.billing
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import androidx.core.content.edit
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
@@ -173,15 +174,15 @@ class GoogleSignInCaregiverIdentityProvider(
     }
 
     private fun persistAccount(account: CaregiverAccount) {
-        prefs.edit()
-            .putString(KEY_ACCOUNT_ID, account.accountId)
-            .putString(KEY_EMAIL, account.email)
-            .putString(KEY_DISPLAY_NAME, account.displayName)
-            .apply()
+        prefs.edit {
+            putString(KEY_ACCOUNT_ID, account.accountId)
+            putString(KEY_EMAIL, account.email)
+            putString(KEY_DISPLAY_NAME, account.displayName)
+        }
     }
 
     private fun clearPersistedAccount() {
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 
     private companion object {

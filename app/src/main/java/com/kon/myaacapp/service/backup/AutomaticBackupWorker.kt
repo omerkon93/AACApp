@@ -8,6 +8,7 @@ import androidx.work.WorkerParameters
 import com.kon.myaacapp.app.MyApplication
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
 
 class AutomaticBackupWorker(
     appContext: Context,
@@ -15,8 +16,14 @@ class AutomaticBackupWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
+        private var overrideBackupManagerRef: WeakReference<AutomaticBackupManager>? = null
+
         @VisibleForTesting
-        internal var overrideBackupManagerForTesting: AutomaticBackupManager? = null
+        internal var overrideBackupManagerForTesting: AutomaticBackupManager?
+            get() = overrideBackupManagerRef?.get()
+            set(value) {
+                overrideBackupManagerRef = value?.let(::WeakReference)
+            }
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {

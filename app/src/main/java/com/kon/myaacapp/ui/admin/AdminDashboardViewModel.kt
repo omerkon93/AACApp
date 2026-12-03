@@ -11,6 +11,7 @@ import com.kon.myaacapp.domain.usecase.tile.DeleteTileUseCase
 import com.kon.myaacapp.domain.usecase.tile.ObserveAllTilesUseCase
 import com.kon.myaacapp.domain.usecase.tile.RemoveTileFromCategoryUseCase
 import com.kon.myaacapp.service.audio.AudioRecordingService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +72,7 @@ class AdminDashboardViewModel(
                 ),
             )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private val allTiles =
         languageCode.flatMapLatest { language ->
             observeAllTilesUseCase(

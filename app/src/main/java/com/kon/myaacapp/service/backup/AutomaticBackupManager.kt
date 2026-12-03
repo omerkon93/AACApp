@@ -3,6 +3,7 @@ package com.kon.myaacapp.service.backup
 import android.content.Context
 import android.util.Log
 import androidx.annotation.StringRes
+import java.util.Objects
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -644,7 +645,7 @@ open class AutomaticBackupManager(
             } else {
                 context
             }
-            localizedContext.getString(resId) ?: "Resource $resId"
+            Objects.toString(localizedContext.getString(resId), "Resource $resId")
         }.getOrDefault("Resource $resId")
     }
 

@@ -81,6 +81,11 @@ data class BoardSettingsSnapshot(
 // Kept at the top level as per DataStore best practices to guarantee a single instance
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+data class GoogleDriveBoardUploadSettings(
+    val folderUri: String? = null,
+    val allowMobileData: Boolean = false,
+)
+
 class SettingsRepository(
     private val context: Context,
     private val customDataStore: DataStore<Preferences>? = null,
@@ -140,6 +145,8 @@ class SettingsRepository(
         val DRIVE_LAST_ERROR_MESSAGE = stringPreferencesKey("drive_last_error_message")
 
         val SHARED_FOLDER_URI = stringPreferencesKey("shared_folder_uri")
+        val GOOGLE_DRIVE_BOARD_FOLDER = stringPreferencesKey("google_drive_board_folder")
+        val GOOGLE_DRIVE_BOARD_MOBILE_DATA = booleanPreferencesKey("google_drive_board_mobile_data")
         val SHARED_FOLDER_DISPLAY_NAME = stringPreferencesKey("shared_folder_display_name")
         val SHARED_FOLDER_PENDING_COPY_PATH = stringPreferencesKey("shared_folder_pending_copy_path")
         val SHARED_FOLDER_LAST_COPIED_FINGERPRINT = stringPreferencesKey("shared_folder_last_copied_fingerprint")
@@ -390,6 +397,23 @@ class SettingsRepository(
             preferences[PreferencesKeys.SHARED_FOLDER_URI]
         }
         .distinctUntilChanged()
+
+    val googleDriveBoardUploadFlow: Flow<GoogleDriveBoardUploadSettings> = basePreferencesFlow
+        .map { preferences ->
+            val folder = preferences[PreferencesKeys.GOOGLE_DRIVE_BOARD_FOLDER]
+            GoogleDriveBoardUploadSettings(
+                folderUri = folder,
+                allowMobileData = folder != null && preferences[PreferencesKeys.GOOGLE_DRIVE_BOARD_MOBILE_DATA] == true,
+            )
+        }.distinctUntilChanged()
+
+    suspend fun updateGoogleDriveBoardUpload(allowMobileData: Boolean, selectedFolderUri: String? = null) {
+        store.edit { preferences ->
+            if (selectedFolderUri != null) preferences[PreferencesKeys.GOOGLE_DRIVE_BOARD_FOLDER] = selectedFolderUri
+            preferences[PreferencesKeys.GOOGLE_DRIVE_BOARD_MOBILE_DATA] =
+                allowMobileData && preferences[PreferencesKeys.GOOGLE_DRIVE_BOARD_FOLDER] != null
+        }
+    }
 
     val sharedFolderDisplayNameFlow: Flow<String?> = basePreferencesFlow
         .map { preferences ->

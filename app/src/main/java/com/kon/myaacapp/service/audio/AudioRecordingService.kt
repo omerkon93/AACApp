@@ -6,8 +6,8 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
-import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import com.kon.myaacapp.core.locale.LocaleHelper
 import com.kon.myaacapp.domain.model.CombinedTile
 import com.kon.myaacapp.domain.service.AACTileService
@@ -169,7 +169,7 @@ class AudioRecordingService(
 
         if (trimmed.startsWith("content://")) {
             return runCatching {
-                context.contentResolver.openAssetFileDescriptor(Uri.parse(trimmed), "r")?.use {
+                context.contentResolver.openAssetFileDescriptor(trimmed.toUri(), "r")?.use {
                     true
                 } ?: false
             }.getOrDefault(false)
@@ -487,7 +487,7 @@ class AudioRecordingService(
                 true
             }
             if (audioUri.startsWith("content://")) {
-                player.setDataSource(context, Uri.parse(audioUri))
+                player.setDataSource(context, audioUri.toUri())
             } else {
                 player.setDataSource(resolveAudioPath(audioUri))
             }
@@ -530,7 +530,7 @@ class AudioRecordingService(
                     true
                 }
                 if (path.startsWith("content://")) {
-                    player.setDataSource(context, Uri.parse(path))
+                    player.setDataSource(context, path.toUri())
                 } else {
                     player.setDataSource(resolveAudioPath(path))
                 }

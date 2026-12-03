@@ -224,7 +224,7 @@ class SharedFolderBackupInstrumentedTest {
         awaitSharedMarkerCount(sharedCloudFolder, 1)
 
         // Verify ZIP was written before .done.json marker
-        val zipName = run1.snapshot!!.fileName
+        val zipName = run1.snapshot.fileName
         val markerName = "$zipName${SharedFolderBackupManager.MARKER_SUFFIX}"
         assertTrue(sharedCloudFolder.files.containsKey(zipName))
         assertTrue(sharedCloudFolder.files.containsKey(markerName))
@@ -352,7 +352,7 @@ class SharedFolderBackupInstrumentedTest {
 
         // S24 must ignore the incomplete 9999999999999.zip and instead download the completed run1 snapshot
         assertEquals(
-            run1.snapshot!!.timestampEpochMs,
+            run1.snapshot.timestampEpochMs,
             s24.sharedFolderManager.state.value.downloadedSnapshotTimestampMs,
         )
 
@@ -382,7 +382,7 @@ class SharedFolderBackupInstrumentedTest {
         // S24 foreground check receives the changed backup and restores updated recording
         s24.sharedFolderManager.checkForIncomingBackups()
         assertEquals(
-            run3.snapshot!!.timestampEpochMs,
+            run3.snapshot.timestampEpochMs,
             s24.sharedFolderManager.state.value.downloadedSnapshotTimestampMs,
         )
         assertTrue(

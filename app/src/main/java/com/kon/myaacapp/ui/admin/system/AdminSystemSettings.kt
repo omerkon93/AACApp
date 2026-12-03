@@ -1,9 +1,8 @@
 package com.kon.myaacapp.ui.admin.system
 
-import android.net.Uri
-
 import android.text.BidiFormatter
 import android.text.TextDirectionHeuristics
+import androidx.core.net.toUri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,7 +61,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -92,7 +90,7 @@ fun AdminSystemSettings(
     var showDriveShare by rememberSaveable { mutableStateOf(false) }
     var driveShareEmail by rememberSaveable { mutableStateOf("") }
     val isGoogleDriveFolder = state.sharedFolderUri?.let {
-        Uri.parse(it).authority == "com.google.android.apps.docs.storage"
+        it.toUri().authority == "com.google.android.apps.docs.storage"
     } == true
     val activeTutorial = driveTutorial
     if (state.canUseSharedFolder && activeTutorial != null) {
@@ -169,6 +167,38 @@ fun AdminSystemSettings(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.onedrive_folder_setup_options))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.google_drive_board_mobile_data), modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = state.allowGoogleDriveBoardMobileData,
+                            enabled = !state.isBusy,
+                            onCheckedChange = { enabled ->
+                                if (enabled && state.googleDriveBoardFolderName == null) showBackupStorageSetup = false
+                                onAction(SystemSettingsAction.SetGoogleDriveBoardMobileData(enabled))
+                            },
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.google_drive_board_mobile_data_help),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    state.googleDriveBoardFolderName?.let { folder ->
+                        Text(stringResource(R.string.google_drive_board_selected_folder, folder))
+                        TextButton(
+                            onClick = {
+                                showBackupStorageSetup = false
+                                onAction(SystemSettingsAction.ChooseGoogleDriveBoardFolder)
+                            },
+                            enabled = !state.isBusy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.google_drive_board_change_folder))
+                        }
                     }
                     if (!state.sharedFolderUri.isNullOrBlank()) {
                         TextButton(
@@ -1095,6 +1125,7 @@ private fun FamilyPlusBoardSharingCard(
                 SettingsDisclosure(
                     title = stringResource(R.string.board_sharing_caregiver_heading),
                     summary = when {
+                        state.allowGoogleDriveBoardMobileData -> state.googleDriveBoardFolderName
                         !state.isSharedFolderConfigured && state.isSharedFolderAccessRevoked ->
                             stringResource(R.string.system_reconnect_folder)
                         !state.isSharedFolderConfigured ->
@@ -1102,7 +1133,7 @@ private fun FamilyPlusBoardSharingCard(
                         else -> selectedPublishProfileName ?: state.sharedFolderDisplayName
                     },
                 ) {
-                    if (!state.isSharedFolderConfigured) {
+                    if (!state.isSharedFolderConfigured && !state.allowGoogleDriveBoardMobileData) {
                         if (state.isSharedFolderAccessRevoked) {
                             Text(
                                 text = state.sharedFolderErrorMessage
@@ -1147,6 +1178,11 @@ private fun FamilyPlusBoardSharingCard(
                             )
                         }
                     } else {
+                        if (state.allowGoogleDriveBoardMobileData) {
+                            state.googleDriveBoardFolderName?.let { folder ->
+                                Text(stringResource(R.string.google_drive_board_selected_folder, folder))
+                            }
+                        }
                         if (state.availableProfiles.isNotEmpty()) {
                             Text(
                                 text = stringResource(R.string.board_sharing_select_profile_to_publish),
@@ -1391,7 +1427,7 @@ private fun FamilyPlusBoardSharingCard(
                         Text(
                             text = stringResource(
                                 R.string.board_sharing_child_assigned_profile_value,
-                                state.childAssignedProfileName ?: state.childAssignedProfileId.orEmpty(),
+                                state.childAssignedProfileName ?: state.childAssignedProfileId,
                             ),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,

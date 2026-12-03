@@ -27,6 +27,7 @@ import com.kon.myaacapp.service.backup.BackupFingerprintCalculator
 import com.kon.myaacapp.service.backup.BackupService
 import com.kon.myaacapp.service.backup.BoardPublicationRecord
 import com.kon.myaacapp.service.backup.BoardSharingManager
+import com.kon.myaacapp.service.backup.ChildBoardSyncStatus
 import com.kon.myaacapp.service.backup.ChildBoardUpdateOutcome
 import com.kon.myaacapp.service.backup.ScopedProfilePackageService
 import com.kon.myaacapp.service.backup.SharedFolderBackupManager
@@ -79,6 +80,51 @@ class BoardSharingAndScopedUpdateTest {
         encodeDefaults = true
         prettyPrint = true
     }
+
+    @Test
+    fun mobileDataOptInPublishesToAuthorizedFolderAndTheNativeChildCanReadIt() =
+        runTest(testDispatcher) {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            try {
+                val cloud = InMemorySharedCloudFolder()
+                val nativeFolder = "content://com.google.android.apps.docs.storage/tree/FamilyBoardFolder"
+                val directFolder = "myaac-googledrive://folder/chosen?name=FamilyBoardFolder&account=caregiver"
+                val profileId = "mobile_board"
+                val caregiver = createDeviceStack("mobile-publisher", cloud, scope, AppActorRole.CAREGIVER, true)
+                caregiver.sharedFolderBackupManager.onFolderSelectedSuspend(mockTreeUri(nativeFolder)).getOrThrow()
+                val archive = createTherapistArchiveWithMedia(
+                    profileId = profileId,
+                    profileName = "Mobile Board",
+                    tileId = "mobile_tile",
+                    tileLabel = "Mobile label",
+                    imageBytes = byteArrayOf(1, 2, 3),
+                    audioBytes = byteArrayOf(4, 5, 6),
+                )
+                caregiver.boardSharingManager.importTherapistProfileFromStream(archive.inputStream()).getOrThrow()
+                assertEquals(1L, caregiver.boardSharingManager.publishBoard(profileId).getOrThrow().revision)
+
+                caregiver.settingsRepository.updateGoogleDriveBoardUpload(true, directFolder)
+                val directPublication = caregiver.boardSharingManager.publishBoard(profileId).getOrThrow()
+                assertEquals(2L, directPublication.revision)
+                assertEquals(directFolder, cloud.writeFolders[directPublication.archiveFileName])
+                assertEquals(2, cloud.files.keys.count { it.startsWith(BoardPublicationRecord.RECORD_PREFIX) })
+
+                val child = createDeviceStack("mobile-child", cloud, scope, AppActorRole.CAREGIVER, true)
+                child.boardSharingManager.onChildFolderSelected(mockTreeUri(nativeFolder)).getOrThrow()
+                child.boardSharingManager.assignChildProfile(profileId, "Mobile Board").getOrThrow()
+                child.roleSessionManager.enterChildMode()
+                val outcome = child.boardSharingManager.getLatestBoardForChild()
+                assertTrue(outcome is ChildBoardUpdateOutcome.Updated)
+                assertEquals(2L, (outcome as ChildBoardUpdateOutcome.Updated).revision)
+
+                caregiver.settingsRepository.updateGoogleDriveBoardUpload(false)
+                val nativePublication = caregiver.boardSharingManager.publishBoard(profileId).getOrThrow()
+                assertEquals(3L, nativePublication.revision)
+                assertEquals(nativeFolder, cloud.writeFolders[nativePublication.archiveFileName])
+            } finally {
+                scope.cancel()
+            }
+        }
 
     @Test
     fun therapistImportAndPublishWithMedia_updatesAssignedChildProfileAndPreservesOtherProfilesSettingsAndSelection() =
@@ -429,7 +475,7 @@ class BoardSharingAndScopedUpdateTest {
         }
 
     @Test
-    fun repeatedUpdate_sameRevision_returnsAlreadyUpToDateWithoutReapplying() =
+    fun publicationAlreadyOnPublisherAndChildCanApplyAfterFolderListingBecomesStale() =
         runTest(testDispatcher) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
             try {
@@ -455,7 +501,14 @@ class BoardSharingAndScopedUpdateTest {
                     audioBytes = byteArrayOf(6, 7, 8),
                 )
                 caregiver.boardSharingManager.importTherapistProfileFromStream(zip.inputStream()).getOrThrow()
-                caregiver.boardSharingManager.publishBoard("child_repeat_id").getOrThrow()
+                val publication = caregiver.boardSharingManager.publishBoard("child_repeat_id").getOrThrow()
+                caregiver.boardSharingManager.onChildFolderSelected(folderUri).getOrThrow()
+                caregiver.boardSharingManager.assignChildProfile("child_repeat_id", "ori").getOrThrow()
+                assertEquals(
+                    ChildBoardSyncStatus.ALREADY_UP_TO_DATE,
+                    caregiver.boardSharingManager.checkChildUpdateAvailability(),
+                )
+                assertEquals(0, caregiver.storageClient.archiveReadCount)
 
                 val child = createDeviceStack(
                     name = "child_repeat",
@@ -468,6 +521,11 @@ class BoardSharingAndScopedUpdateTest {
                 child.boardSharingManager.assignChildProfile("child_repeat_id", "ori").getOrThrow()
                 child.roleSessionManager.enterChildMode()
 
+                assertEquals(
+                    ChildBoardSyncStatus.UPDATE_AVAILABLE,
+                    child.boardSharingManager.checkChildUpdateAvailability(),
+                )
+                child.storageClient.hiddenListedFile = publication.archiveFileName
                 val first = child.boardSharingManager.getLatestBoardForChild()
                 assertTrue(first is ChildBoardUpdateOutcome.Updated)
                 assertEquals(1, child.storageClient.archiveReadCount)
@@ -774,6 +832,7 @@ class BoardSharingAndScopedUpdateTest {
     private class InMemorySharedCloudFolder {
         val files = linkedMapOf<String, ByteArray>()
         val writeOrder = mutableListOf<String>()
+        val writeFolders = mutableMapOf<String, String>()
     }
 
     /**
@@ -787,6 +846,7 @@ class BoardSharingAndScopedUpdateTest {
         private var readGranted = false
         private var writeGranted = false
         var archiveReadCount = 0
+        var hiddenListedFile: String? = null
 
         override suspend fun takePersistableFolderPermission(
             treeUri: Uri,
@@ -814,7 +874,7 @@ class BoardSharingAndScopedUpdateTest {
 
         override suspend fun listFiles(treeUri: Uri): Result<List<SharedFolderEntry>> = runCatching {
             if (!readGranted) throw SecurityException("Read permission not granted")
-            cloud.files.map { (name, bytes) ->
+            cloud.files.filterKeys { it != hiddenListedFile }.map { (name, bytes) ->
                 SharedFolderEntry(
                     documentId = "doc_$name",
                     documentUri = mock(Uri::class.java),
@@ -836,6 +896,7 @@ class BoardSharingAndScopedUpdateTest {
             val bytes = content.toByteArray(Charsets.UTF_8)
             cloud.files[fileName] = bytes
             cloud.writeOrder += fileName
+            cloud.writeFolders[fileName] = treeUri.toString()
             SharedFolderEntry("doc_$fileName", mock(Uri::class.java), fileName, mimeType, bytes.size.toLong(), 1_000L)
         }
 
@@ -855,6 +916,7 @@ class BoardSharingAndScopedUpdateTest {
             val bytes = sourceFile.readBytes()
             cloud.files[fileName] = bytes
             cloud.writeOrder += fileName
+            cloud.writeFolders[fileName] = treeUri.toString()
             SharedFolderEntry("doc_$fileName", mock(Uri::class.java), fileName, mimeType, bytes.size.toLong(), 1_000L)
         }
 
@@ -864,6 +926,10 @@ class BoardSharingAndScopedUpdateTest {
             destinationFile: File,
         ): Result<Unit> = runCatching {
             if (!readGranted) throw SecurityException("Read permission not granted")
+            if (fileName == hiddenListedFile) {
+                hiddenListedFile = null
+                throw IOException("Provider has a stale listing for $fileName")
+            }
             val bytes = cloud.files[fileName] ?: throw IOException("Missing $fileName")
             if (fileName.endsWith(".zip")) {
                 archiveReadCount++

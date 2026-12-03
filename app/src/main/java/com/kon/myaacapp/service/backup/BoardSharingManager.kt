@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import android.util.Log
 import androidx.annotation.StringRes
 import com.kon.myaacapp.R
@@ -58,11 +59,12 @@ class BoardSharingManager(
     private val caregiverSeatManager: CaregiverSeatManager? = null,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val uriParser: (String) -> Uri = { Uri.parse(it) },
+    private val uriParser: (String) -> Uri = { it.toUri() },
     private val nowEpochMsProvider: () -> Long = { System.currentTimeMillis() },
 ) {
     private val publishMutex = Mutex()
     private val childUpdateMutex = Mutex()
+    private var offeredChildPublication: Pair<String, BoardPublicationRecord>? = null
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -141,12 +143,17 @@ class BoardSharingManager(
                 settingsRepository.localPublishedBoardsJsonFlow,
                 settingsRepository.sharedFolderUriFlow,
                 settingsRepository.sharedFolderAccessRevokedFlow,
-            ) { localJson, folderUri, revoked ->
-                Triple(localJson, folderUri, revoked)
-            }.collect { (_, folderUri, revoked) ->
-                refreshCaregiverPublishedSummaries(
-                    folderUriStr = folderUri?.takeUnless { revoked },
-                )
+                settingsRepository.googleDriveBoardUploadFlow,
+            ) { _, folderUri, revoked, googleDrive ->
+                (googleDrive.folderUri?.takeIf { googleDrive.allowMobileData } ?: folderUri?.takeUnless { revoked }) to googleDrive
+            }.collect { (folderUri, googleDrive) ->
+                _caregiverState.update {
+                    it.copy(
+                        googleDriveBoardFolderName = googleDrive.folderUri?.let(uriParser)?.getQueryParameter("name"),
+                        allowGoogleDriveBoardMobileData = googleDrive.allowMobileData,
+                    )
+                }
+                refreshCaregiverPublishedSummaries(folderUriStr = folderUri)
             }
         }
 
@@ -336,7 +343,10 @@ class BoardSharingManager(
                 runCatching {
                     ensureCaregiverPublishAuthorized()
 
-                    val folderUriStr = settingsRepository.sharedFolderUriFlow.first()
+                    val googleDrive = settingsRepository.googleDriveBoardUploadFlow.first()
+                    val nativeFolderUri = settingsRepository.sharedFolderUriFlow.first()
+                    val directFolderUri = googleDrive.folderUri?.takeIf { googleDrive.allowMobileData }
+                    val folderUriStr = directFolderUri ?: nativeFolderUri
                     if (folderUriStr.isNullOrBlank()) {
                         val msg = resolveLocalizedString(R.string.board_sharing_publish_folder_required)
                         _caregiverState.update { it.copy(statusMessage = null, errorMessage = msg) }
@@ -376,10 +386,20 @@ class BoardSharingManager(
                         runCatching { storageClient.refreshFolder(treeUri) }
 
                         val existingRemoteRecord = findRemotePublicationForProfile(treeUri, profileId)
+                        val nativeRevision = if (directFolderUri != null && nativeFolderUri != null) {
+                            try {
+                                findRemotePublicationForProfile(uriParser(nativeFolderUri), profileId)?.revision
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                null
+                            }
+                        } else null
                         val localRevisions = readLocalPublishedRevisionsMap().toMutableMap()
                         val nextRevision = maxOf(
                             existingRemoteRecord?.revision ?: 0L,
                             localRevisions[profileId] ?: 0L,
+                            nativeRevision ?: 0L,
                         ) + 1L
 
                         val nowMs = nowEpochMsProvider()
@@ -415,9 +435,13 @@ class BoardSharingManager(
                             revision = nextRevision,
                             publishedAtEpochMs = nowMs,
                         )
-                        val recordFileName = BoardPublicationRecord.recordFileNameForProfile(
-                            exportedProfile.profileId,
-                        )
+                        val recordFileName = if (directFolderUri != null) {
+                            val publisher = treeUri.getQueryParameter("account").orEmpty()
+                            val publisherKey = UUID.nameUUIDFromBytes(publisher.toByteArray(Charsets.UTF_8))
+                            BoardPublicationRecord.recordFileNameForProfile("${exportedProfile.profileId}:myaac:$publisherKey")
+                        } else {
+                            BoardPublicationRecord.recordFileNameForProfile(exportedProfile.profileId)
+                        }
 
                         // 1. Upload the complete board archive ZIP first
                         storageClient.writeFileFromLocal(
@@ -451,6 +475,10 @@ class BoardSharingManager(
                         ).getOrThrow()
 
                         // 3. Persist local revision counter and prune older archives for this profile
+                        childUpdateMutex.withLock {
+                            // The publisher already has the board that produced this archive.
+                            rememberLocalPublication(publicationRecord)
+                        }
                         localRevisions[exportedProfile.profileId] = nextRevision
                         writeLocalPublishedRevisionsMap(localRevisions)
                         val publishedSummary = PublishedBoardSummary(
@@ -487,6 +515,8 @@ class BoardSharingManager(
                         val errMsg = when (t) {
                             is RoleAccessDeniedException ->
                                 resolveLocalizedString(R.string.board_sharing_caregiver_only)
+                            is GoogleDriveBoardAuthorizationRequired ->
+                                resolveLocalizedString(R.string.google_drive_board_authorization_required)
                             is OneDriveSignInRequiredException -> {
                                 settingsRepository.updateSharedFolderAccessRevoked(true)
                                 val m = resolveLocalizedString(R.string.shared_folder_onedrive_sign_in_required)
@@ -707,6 +737,7 @@ class BoardSharingManager(
             val folderUriStr = settingsRepository.childSharedFolderUriFlow.first()
             val assignedProfileId = settingsRepository.childAssignedProfileIdFlow.first()
             if (folderUriStr.isNullOrBlank() || assignedProfileId.isNullOrBlank()) {
+                offeredChildPublication = null
                 _childState.update {
                     it.copy(syncStatus = ChildBoardSyncStatus.NOT_CONFIGURED, isChecking = false)
                 }
@@ -745,6 +776,8 @@ class BoardSharingManager(
                     remoteRecord = findRemotePublicationForProfile(treeUri, assignedProfileId)
                 }
 
+                remoteRecord = latestChildPublication(folderUriStr, assignedProfileId, remoteRecord)
+
                 if (remoteRecord == null) {
                     _childState.update {
                         it.copy(
@@ -757,6 +790,7 @@ class BoardSharingManager(
                 }
 
                 if (isNewer(remoteRecord)) {
+                    offeredChildPublication = folderUriStr to remoteRecord
                     val availMsg = resolveLocalizedString(R.string.child_board_update_available)
                     _childState.update {
                         it.copy(
@@ -769,6 +803,7 @@ class BoardSharingManager(
                     }
                     ChildBoardSyncStatus.UPDATE_AVAILABLE
                 } else {
+                    offeredChildPublication = null
                     _childState.update {
                         it.copy(
                             isChecking = false,
@@ -846,9 +881,12 @@ class BoardSharingManager(
                 }
 
                 runCatching { storageClient.refreshFolder(treeUri) }
-                val remoteRecord = findRemotePublicationForProfile(treeUri, assignedProfileId)
-                val appliedMap = readAppliedPublicationsMap().toMutableMap()
-                val applied = appliedMap[assignedProfileId]
+                val remoteRecord = latestChildPublication(
+                    folderUriStr,
+                    assignedProfileId,
+                    findRemotePublicationForProfile(treeUri, assignedProfileId),
+                )
+                val applied = readAppliedPublicationsMap()[assignedProfileId]
                 val localExists = localProfileFileExists(assignedProfileId)
 
                 if (remoteRecord == null) {
@@ -876,12 +914,13 @@ class BoardSharingManager(
                             remoteRecord.publicationId == applied.appliedPublicationId))
 
                 if (isAlreadyCurrent) {
+                    offeredChildPublication = null
                     val upToDateMsg = resolveLocalizedString(R.string.child_board_already_up_to_date)
                     _childState.update {
                         it.copy(
                             isChecking = false,
                             isDownloading = false,
-                            appliedRevision = applied?.appliedRevision,
+                            appliedRevision = applied.appliedRevision,
                             availableRemoteRevision = remoteRecord.revision,
                             syncStatus = ChildBoardSyncStatus.ALREADY_UP_TO_DATE,
                             statusMessage = upToDateMsg,
@@ -890,7 +929,7 @@ class BoardSharingManager(
                     }
                     return@withLock ChildBoardUpdateOutcome.AlreadyUpToDate(
                         profileId = assignedProfileId,
-                        revision = applied?.appliedRevision,
+                        revision = applied.appliedRevision,
                         message = upToDateMsg,
                     )
                 }
@@ -907,11 +946,15 @@ class BoardSharingManager(
                     )
                 }
 
-                storageClient.readFileToLocal(
-                    treeUri = treeUri,
-                    fileName = remoteRecord.archiveFileName,
-                    destinationFile = tempDownloadFile,
-                ).getOrThrow()
+                var download = storageClient.readFileToLocal(treeUri, remoteRecord.archiveFileName, tempDownloadFile)
+                for (retryDelay in MANUAL_REFRESH_RETRY_DELAYS_MS) {
+                    val error = download.exceptionOrNull()
+                    if (error !is IOException || error is SharedFolderAccessRevokedException) break
+                    delay(retryDelay)
+                    storageClient.refreshFolder(treeUri)
+                    download = storageClient.readFileToLocal(treeUri, remoteRecord.archiveFileName, tempDownloadFile)
+                }
+                download.getOrThrow()
 
                 downloadInterceptorForTest?.invoke(tempDownloadFile)
 
@@ -926,14 +969,8 @@ class BoardSharingManager(
                     onCommitStepForTest = onCommitStepForTest,
                 ).getOrThrow()
 
-                appliedMap[assignedProfileId] = ChildAppliedPublicationState(
-                    profileId = assignedProfileId,
-                    appliedRevision = remoteRecord.revision,
-                    appliedPublicationId = remoteRecord.publicationId,
-                    appliedArchiveSha256 = remoteRecord.archiveSha256,
-                    appliedAtEpochMs = nowEpochMsProvider(),
-                )
-                writeAppliedPublicationsMap(appliedMap)
+                rememberLocalPublication(remoteRecord)
+                offeredChildPublication = null
 
                 if (updatedProfile.profileName.isNotBlank() &&
                     updatedProfile.profileName != _childState.value.assignedProfileName
@@ -944,10 +981,15 @@ class BoardSharingManager(
                     )
                 }
 
-                val updatedMsg = resolveLocalizedString(
-                    R.string.child_board_updated_success,
-                    remoteRecord.revision,
-                )
+                val updatedMsg = if (profileRepository.activeProfile.value?.profileId == assignedProfileId) {
+                    resolveLocalizedString(R.string.child_board_updated_success, remoteRecord.revision)
+                } else {
+                    resolveLocalizedString(
+                        R.string.child_board_updated_in_other_profile,
+                        updatedProfile.profileName,
+                        remoteRecord.revision,
+                    )
+                }
                 _childState.update {
                     it.copy(
                         isChecking = false,
@@ -1054,12 +1096,21 @@ class BoardSharingManager(
             matchingValidRecords += parsed
         }
 
-        return matchingValidRecords
-            .sortedWith(
-                compareByDescending<BoardPublicationRecord> { it.revision }
-                    .thenByDescending { it.publishedAtEpochMs },
-            )
-            .firstOrNull()
+        return matchingValidRecords.maxWithOrNull(publicationOrder)
+    }
+
+    // A provider can briefly return an older listing after it has advertised a newer revision.
+    private fun latestChildPublication(
+        folderUri: String,
+        profileId: String,
+        listedRecord: BoardPublicationRecord?,
+    ): BoardPublicationRecord? {
+        val offered = offeredChildPublication
+        if (offered == null || offered.first != folderUri || offered.second.profileId != profileId) {
+            offeredChildPublication = null
+            return listedRecord
+        }
+        return listOfNotNull(listedRecord, offered.second).maxWithOrNull(publicationOrder)
     }
 
     private suspend fun listPublishedBoardsInFolder(
@@ -1161,8 +1212,16 @@ class BoardSharingManager(
         }.getOrDefault(emptyMap())
     }
 
-    private suspend fun writeAppliedPublicationsMap(map: Map<String, ChildAppliedPublicationState>) {
-        settingsRepository.updateChildAppliedPublicationsJson(json.encodeToString(map))
+    private suspend fun rememberLocalPublication(record: BoardPublicationRecord) {
+        val applied = readAppliedPublicationsMap().toMutableMap()
+        applied[record.profileId] = ChildAppliedPublicationState(
+            profileId = record.profileId,
+            appliedRevision = record.revision,
+            appliedPublicationId = record.publicationId,
+            appliedArchiveSha256 = record.archiveSha256,
+            appliedAtEpochMs = nowEpochMsProvider(),
+        )
+        settingsRepository.updateChildAppliedPublicationsJson(json.encodeToString(applied))
     }
 
     private suspend fun readLocalPublishedRevisionsMap(): Map<String, Long> {
@@ -1241,6 +1300,8 @@ class BoardSharingManager(
 
     companion object {
         private const val TAG = "BoardSharingManager"
+        private val publicationOrder = compareBy<BoardPublicationRecord> { it.revision }
+            .thenBy { it.publishedAtEpochMs }
         private val MANUAL_REFRESH_RETRY_DELAYS_MS = listOf(750L, 1_500L, 3_000L)
         const val MAX_PUBLISHED_ARCHIVES_PER_PROFILE = 2
     }

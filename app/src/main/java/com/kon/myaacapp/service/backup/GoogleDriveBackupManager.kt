@@ -32,6 +32,7 @@ import java.net.UnknownHostException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.Objects
 
 data class GoogleDriveBackupState(
     val role: DriveBackupRole = DriveBackupRole.NONE,
@@ -672,11 +673,12 @@ class GoogleDriveBackupManager(
             } else {
                 context
             }
-            if (args.isEmpty()) {
-                localizedContext.getString(resId) ?: "StringRes $resId"
+            val resolved = if (args.isEmpty()) {
+                localizedContext.getString(resId)
             } else {
-                localizedContext.getString(resId, *args) ?: "StringRes $resId"
+                localizedContext.getString(resId, *args)
             }
+            Objects.toString(resolved, "StringRes $resId")
         }.getOrDefault("StringRes $resId")
     }
 }

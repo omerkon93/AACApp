@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import androidx.core.net.toUri
 import androidx.room.withTransaction
 import com.kon.myaacapp.core.locale.LocaleHelper
 import com.kon.myaacapp.data.local.AACDatabase
@@ -1345,7 +1346,7 @@ class BackupService(
 
     private fun normalizeLocalUriString(raw: String): String {
         val withoutScheme = if (raw.startsWith("file://", ignoreCase = true)) {
-            runCatching { Uri.parse(raw).path }.getOrNull() ?: raw.removePrefix("file://")
+            runCatching { raw.toUri().path }.getOrNull() ?: raw.removePrefix("file://")
         } else {
             raw
         }

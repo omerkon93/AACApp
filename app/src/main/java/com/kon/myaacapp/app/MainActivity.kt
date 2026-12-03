@@ -102,7 +102,6 @@ class MainActivity : ComponentActivity() {
                                         remember(navController) {
                                             {
                                                 navController.popBackStack()
-                                                Unit
                                             }
                                         }
 

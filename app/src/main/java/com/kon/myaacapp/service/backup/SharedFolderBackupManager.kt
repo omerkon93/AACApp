@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
+import androidx.core.net.toUri
 import com.kon.myaacapp.R
 import com.kon.myaacapp.core.locale.LocaleHelper
 import com.kon.myaacapp.data.repository.SettingsRepository
@@ -86,7 +87,7 @@ class SharedFolderBackupManager(
     private val scope: CoroutineScope,
     private val familyEntitlementProvider: FamilyEntitlementProvider,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val uriParser: (String) -> Uri = { Uri.parse(it) },
+    private val uriParser: (String) -> Uri = { it.toUri() },
     private val roleSessionManager: RoleSessionManager? = null,
 ) {
     companion object {

@@ -116,6 +116,8 @@ data class SystemSettingsState(
 
     val sharedFolderUri: String? = null,
     val sharedFolderDisplayName: String? = null,
+    val googleDriveBoardFolderName: String? = null,
+    val allowGoogleDriveBoardMobileData: Boolean = false,
     val isSharedFolderConfigured: Boolean = false,
     val isSharedFolderAccessRevoked: Boolean = false,
     val isSharedFolderCopying: Boolean = false,

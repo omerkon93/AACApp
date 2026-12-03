@@ -1,7 +1,7 @@
 package com.kon.myaacapp.ui.profile
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +59,7 @@ fun ProfileManagerRoute(
                 is ProfileManagerEffect.OpenSubscriptionManagement -> {
                     val primaryIntent = Intent(
                         Intent.ACTION_VIEW,
-                        Uri.parse(effect.uri),
+                        effect.uri.toUri(),
                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     val launched = runCatching {
                         context.startActivity(primaryIntent)
@@ -69,7 +69,7 @@ fun ProfileManagerRoute(
                             context.startActivity(
                                 Intent(
                                     Intent.ACTION_VIEW,
-                                    Uri.parse("https://play.google.com/store/account/subscriptions"),
+                                    "https://play.google.com/store/account/subscriptions".toUri(),
                                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                             )
                         }

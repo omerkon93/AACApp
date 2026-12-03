@@ -1,6 +1,5 @@
 package com.kon.myaacapp.ui.admin.system
 
-import android.net.Uri
 import android.app.Application
 import android.util.Log
 import androidx.core.net.toUri
@@ -47,6 +46,9 @@ import com.kon.myaacapp.service.backup.GoogleDriveBackupManager
 import com.kon.myaacapp.service.backup.GoogleDriveBackupState
 import com.kon.myaacapp.service.backup.SharedFolderBackupManager
 import com.kon.myaacapp.service.backup.SharedFolderBackupState
+import com.kon.myaacapp.service.backup.GoogleDriveBoardFolderNotWritable
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.kon.myaacapp.service.backup.onedrive.OneDriveAuthManager
 import com.kon.myaacapp.service.backup.onedrive.OneDriveAuthState
 import com.kon.myaacapp.service.backup.onedrive.OneDriveBrowseTab
@@ -420,6 +422,9 @@ class SystemSettingsViewModel(
                 sharedFolderDisplayName =
                     sharedFolderState.folderDisplayName,
 
+                googleDriveBoardFolderName = caregiverSharing.googleDriveBoardFolderName,
+                allowGoogleDriveBoardMobileData = caregiverSharing.allowGoogleDriveBoardMobileData,
+
                 isSharedFolderConfigured =
                     sharedFolderState.isConfigured,
 
@@ -689,17 +694,17 @@ class SystemSettingsViewModel(
                             sharedFolderBackupManager?.state?.value?.downloadedSnapshot?.file?.absolutePath
 
                         val success = when {
-                            isCloudDownloaded -> googleDriveBackupManager?.restoreDownloadedSnapshot() == true
-                            isSharedFolderDownloaded -> sharedFolderBackupManager?.restoreDownloadedSnapshot() == true
+                            isCloudDownloaded -> googleDriveBackupManager.restoreDownloadedSnapshot()
+                            isSharedFolderDownloaded -> sharedFolderBackupManager.restoreDownloadedSnapshot()
                             else -> automaticBackupManager?.restoreSnapshot(snapshot) == true
                         }
                         val msg = when {
                             isCloudDownloaded ->
-                                googleDriveBackupManager?.state?.value?.statusMessage
-                                    ?: googleDriveBackupManager?.state?.value?.errorMessage
+                                googleDriveBackupManager.state.value.statusMessage
+                                    ?: googleDriveBackupManager.state.value.errorMessage
                             isSharedFolderDownloaded ->
-                                sharedFolderBackupManager?.state?.value?.statusMessage
-                                    ?: sharedFolderBackupManager?.state?.value?.errorMessage
+                                sharedFolderBackupManager.state.value.statusMessage
+                                    ?: sharedFolderBackupManager.state.value.errorMessage
                             else ->
                                 automaticBackupManager?.state?.value?.lastOperationMessage
                         }
@@ -782,15 +787,63 @@ class SystemSettingsViewModel(
                 emitEffect(SystemSettingsEffect.LaunchSharedFolderPicker)
             }
 
+            is SystemSettingsAction.SetGoogleDriveBoardMobileData -> {
+                if (sharedFolderBackupManager?.canUseSharedFolder != true) return
+                if (action.enabled && state.value.googleDriveBoardFolderName == null) {
+                    onAction(SystemSettingsAction.ChooseGoogleDriveBoardFolder)
+                } else {
+                    viewModelScope.launch { settingsRepository.updateGoogleDriveBoardUpload(action.enabled) }
+                }
+            }
+
+            SystemSettingsAction.ChooseGoogleDriveBoardFolder -> {
+                if (sharedFolderBackupManager?.canUseSharedFolder != true) return
+                val client = (getApplication<Application>() as? MyApplication)?.appContainer?.googleDriveBoardStorageClient
+                    ?: return
+                viewModelScope.launch {
+                    try {
+                        emitEffect(SystemSettingsEffect.LaunchGoogleDriveBoardFolderPicker(client.createFolderPicker()))
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        emitEffect(SystemSettingsEffect.ShowError(getLocalizedString(R.string.google_drive_board_authorization_required)))
+                    }
+                }
+            }
+
+            is SystemSettingsAction.GoogleDriveBoardFolderResult -> {
+                if (sharedFolderBackupManager?.canUseSharedFolder != true) return
+                val client = (getApplication<Application>() as? MyApplication)?.appContainer?.googleDriveBoardStorageClient
+                    ?: return
+                viewModelScope.launch {
+                    try {
+                        val folder = client.selectedFolder(action.data)
+                        settingsRepository.updateGoogleDriveBoardUpload(allowMobileData = true, selectedFolderUri = folder.toString())
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        if (error is ApiException && error.statusCode == CommonStatusCodes.CANCELED) return@launch
+                        val message = when {
+                            error is GoogleDriveBoardFolderNotWritable -> R.string.google_drive_board_folder_not_writable
+                            error is ApiException && (error.statusCode == CommonStatusCodes.DEVELOPER_ERROR ||
+                                error.statusMessage?.contains("UNREGISTERED_ON_API_CONSOLE") == true) ->
+                                R.string.google_drive_board_client_not_registered
+                            else -> R.string.google_drive_board_authorization_required
+                        }
+                        emitEffect(SystemSettingsEffect.ShowError(getLocalizedString(message)))
+                    }
+                }
+            }
+
             is SystemSettingsAction.ShareFolderInDrive -> {
                 if (sharedFolderBackupManager?.canUseSharedFolder != true) return
                 val recipient = action.recipient.trim()
-                val folder = sharedFolderBackupManager?.state?.value
-                val folderUri = folder?.folderUri
+                val folder = sharedFolderBackupManager.state.value
+                val folderUri = folder.folderUri
                 if (folderUri != null && folder.isConfigured && android.util.Patterns.EMAIL_ADDRESS.matcher(recipient).matches()) {
                     emitEffect(
                         SystemSettingsEffect.OpenDriveFolderSharing(
-                            folder = Uri.parse(folderUri),
+                            folder = folderUri.toUri(),
                             folderName = folder.folderDisplayName,
                             recipient = recipient,
                         ),
@@ -799,7 +852,11 @@ class SystemSettingsViewModel(
             }
 
             is SystemSettingsAction.SharedFolderSelected -> {
-                sharedFolderBackupManager?.onFolderSelected(action.treeUri)
+                viewModelScope.launch {
+                    sharedFolderBackupManager?.onFolderSelectedSuspend(action.treeUri)?.onSuccess {
+                        settingsRepository.updateGoogleDriveBoardUpload(allowMobileData = false)
+                    }
+                }
             }
 
             SystemSettingsAction.ClearSharedFolderClicked -> {
@@ -1835,6 +1892,7 @@ class SystemSettingsViewModel(
             viewModelScope.launch {
                 sharedFolderBackupManager?.onFolderSelectedSuspend(folderUri)
                     ?.onSuccess {
+                        settingsRepository.updateGoogleDriveBoardUpload(allowMobileData = false)
                         sharedFolderBackupManager.state.value.statusMessage?.let { msg ->
                             emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
                         }

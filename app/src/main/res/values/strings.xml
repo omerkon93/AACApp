@@ -9,9 +9,6 @@
     <string name="up">למעלה</string>
     <string name="add">הוסף</string>
     <string name="delete">מחק</string>
-    <string name="speak">הקרא</string>
-    <string name="backspace">מחק אחורה</string>
-    <string name="clear">נקה</string>
     <string name="bottom_nav_home">בית</string>
     <string name="bottom_nav_tiles">אריחים</string>
     <string name="bottom_nav_statistics">סטטיסטיקה</string>
@@ -21,8 +18,6 @@
     <string name="admin_access">גישת מנהל</string>
     <string name="enter_admin_password">הזן סיסמת מנהל</string>
     <string name="password">סיסמה</string>
-    <string name="default_password_hint">סיסמת ברירת מחדל: 1234</string>
-    <string name="unlock">שחרר נעילה</string>
     <string name="admin_tab_settings">הגדרות אריחים</string>
     <string name="admin_tab_statistics">נתונים וסטטיסטיקה</string>
     <string name="admin_tab_system">הגדרות מערכת</string>
@@ -43,8 +38,6 @@
     <string name="grammatical_gender">מגדר דקדוקי</string>
     <string name="male">זכר</string>
     <string name="female">נקבה</string>
-    <string name="backup_and_restore">קובצי גיבוי ידניים לפרופילים</string>
-    <string name="backup_failed">לא ניתן לשמור את הפרופילים</string>
     <string name="share_backup">שיתוף כל הפרופילים</string>
     <string name="import_backup">שחזור כל הפרופילים מקובץ</string>
     <string name="backup_file_hint">בחרו קובץ ZIP של גיבוי מלא מ־MyAACApp.</string>
@@ -55,24 +48,12 @@
     <string name="import_failed">לא ניתן לטעון את הפרופילים</string>
 
     <!-- Factory Resets & Data Clearing -->
-    <string name="database_management">ניהול מסד נתונים</string>
-    <string name="factory_reset_button">שחזור לנתוני יצרן (מחיקת כל המידע)</string>
     <string name="reset_to_default">איפוס לברירת מחדל</string>
     <string name="tiles_use_tts">אריחים משתמשים ב-TTS</string>
     <string name="reset_confirm_title">איפוס הפרופיל הפעיל?</string>
     <string name="reset_confirm_msg">פעולה זו תאפס את פריסת האריחים, הגדרות הנראות ומוני השימוש של הפרופיל הפעיל בלבד. פרופילים אחרים, אריחים מותאמים אישית וקובצי מדיה לא יימחקו.</string>
-    <string name="reset_warning_msg">האם אתה בטוח? פעולה זו תמחק את כל האריחים וההקלטות שהוספת, ותשחזר את לוח התקשורת למצב ההתחלתי.</string>
-    <string name="resetting">מבצע איפוס…</string>
     <string name="reset_success">האיפוס בוצע בהצלחה</string>
     <string name="reset_failed">האיפוס נכשל</string>
-    <string name="remove_all_audio_button">מחיקת כל ההקלטות</string>
-    <string name="remove_all_audio_title">מחיקת כל ההקלטות?</string>
-    <string name="remove_all_audio_confirm_msg">האם אתה בטוח שברצונך למחוק את כל ההקלטות המותאמות אישית מכל האריחים?</string>
-    <string name="audio_removed_success">כל ההקלטות נמחקו בהצלחה</string>
-    <string name="reset_stats_button">איפוס נתוני סטטיסטיקה</string>
-    <string name="reset_stats_title">איפוס סטטיסטיקה</string>
-    <string name="reset_stats_warning_msg">האם אתה בטוח? פעולה זו תמחק את כל היסטוריית השימוש והגרפים. האריחים וההקלטות שלך לא יימחקו.</string>
-    <string name="stats_reset_success">נתוני הסטטיסטיקה אופסו בהצלחה</string>
 
     <!-- Main Communication Board & Tile Actions -->
     <string name="edit_main_screen">עריכת מסך ראשי</string>
@@ -130,14 +111,12 @@
     <string name="action_remove_from_screen">הסרה מהמסך</string>
     <string name="action_open_category">פתח קטגוריה</string>
     <string name="test_audio">שמע</string>
-    <string name="play_action">השמע</string>
     <string name="delete_action">מחיקה</string>
     <string name="quick_record_action">הקלטה מהירה</string>
     <string name="stop_record_action">עצור הקלטה</string>
     <string name="clear_action">נקה</string>
 
     <!-- Tile Editor (Creation/Modification) -->
-    <string name="add_new_tile_button">הוספת אריח חדש</string>
     <string name="add_tile_title">הוספת אריח מקצועי</string>
     <string name="edit_tile_title">עריכת אריח</string>
     <string name="pick_or_create_tile">בחר אריח או צור חדש</string>
@@ -202,8 +181,6 @@
     <string name="tile_type_quick_fire">מהיר (Quick Fire)</string>
     <string name="jump_to_category">קפוץ לקטגוריה</string>
     <string name="none_speech_only">ללא (פעולת דיבור בלבד)</string>
-    <string name="category_folder">קטגוריה (תיקייה)</string>
-    <string name="quick_response">תגובה מהירה</string>
     <string name="advanced_id_label">מזהה ייחודי (ID) - למתקדמים</string>
     <string name="advanced_id_placeholder">לדוגמה: my_custom_id</string>
     <string name="advanced_id_error_existing">לא ניתן לשנות מזהה (ID) של אריח קיים.</string>
@@ -221,14 +198,11 @@
     <string name="yearly_usage_title">מגמות שנתיות</string>
     <string name="all_time_usage_title">מגמות שימוש (הכל)</string>
     <string name="other_category">אחר</string>
-    <string name="filter_all">הכל</string>
     <string name="filter_daily">יומי</string>
     <string name="filter_weekly">שבועי</string>
     <string name="filter_monthly">חודשי</string>
     <string name="filter_yearly">שנתי</string>
     <string name="filter_all_time">הכל</string>
-    <string name="filter_unused">📉 לא בשימוש</string>
-    <string name="filter_hidden">👻 מוסתרים</string>
     <string name="ai_insight_title">תובנות AI</string>
     <string name="insight_food">זיהינו עניין רב בקטגוריית אוכל. אולי כדאי להוסיף מאכלים חדשים ללוח כדי לעודד תקשורת!</string>
     <string name="insight_requests">המשתמש משתמש המון בבקשות (אני רוצה). זו הזדמנות מצוינת ללמד אותו לפרט מה הוא רוצה.</string>
@@ -353,7 +327,7 @@
     <string name="layout_preview_sample_want">רוצה</string>
     <string name="layout_preview_sample_more">עוד</string>
     <string name="quick_record_title">הקלטה מהירה עבור: %1$s</string>
-    <string name="quick_record_recording_hint">מקליט כעת... לחץ לעצירה</string>
+    <string name="quick_record_recording_hint">מקליט כעת… לחץ לעצירה</string>
     <string name="quick_record_idle_hint">לחץ על המיקרופון כדי להתחיל להקליט</string>
     <string name="preview_recording_button">השמע בדיקה</string>
     <string name="save_recording_button">שמור הקלטה</string>
@@ -369,19 +343,10 @@
     <string name="backups_select_to_restore_title">בחירת גיבוי לשחזור</string>
     <string name="backups_more_options_title">ייבוא וייצוא</string>
     <string name="backups_more_options_summary">פרופיל אחד או קובץ גיבוי מלא</string>
-    <string name="auto_backup_title">גיבויים במכשיר</string>
     <string name="auto_backup_disclaimer">עד 3 עותקים נשמרים במכשיר. הסרת האפליקציה או מחיקת הנתונים שלה תמחק אותם.</string>
-    <string name="auto_backup_toggle_label">גיבוי אוטומטי</string>
-    <string name="auto_backup_family_required">גיבוי אוטומטי זמין למנויי Family Plus.</string>
-    <string name="auto_backup_run_now">שמור פרופילים עכשיו</string>
-    <string name="auto_backup_simulate_failure">הדמיית כשל בגיבוי</string>
-    <string name="auto_backup_trigger_workmanager">הפעלת משימת WorkManager</string>
     <string name="auto_backup_backing_up">הפרופילים נשמרים…</string>
     <string name="auto_backup_restoring">הפרופילים נטענים…</string>
-    <string name="auto_backup_recent_backups">עותקים אחרונים שנשמרו</string>
-    <string name="auto_backup_empty">עדיין אין עותקים שמורים</string>
     <string name="auto_backup_restore">טען פרופילים</string>
-    <string name="auto_backup_last_checked">בדיקה אחרונה: %1$s</string>
     <string name="auto_backup_no_changes">אין שינויים מאז שמירת הפרופילים האחרונה.</string>
     <string name="auto_backup_completed">הפרופילים נשמרו.</string>
     <string name="auto_backup_failed">לא ניתן לשמור את הפרופילים.</string>
@@ -395,41 +360,26 @@
     <string name="debug_family_override_label">דיבאג: עקיפת מנוי משפחתי</string>
 
     <!-- Google Drive Backup Sync (Debug) -->
-    <string name="drive_backup_section_title">סנכרון גיבוי ב-Google Drive (דיבאג)</string>
     <string name="drive_backup_connected_as">מחובר: %1$s</string>
     <string name="drive_backup_not_connected">Google Drive: לא מחובר</string>
-    <string name="drive_backup_connect_button">התחבר ל-Google Drive</string>
-    <string name="drive_backup_disconnect_button">התנתק</string>
-    <string name="drive_backup_role_label">תפקיד מכשיר</string>
-    <string name="drive_backup_role_none">מושבת</string>
-    <string name="drive_backup_role_sender">שולח (M55 - מעלה גיבויים)</string>
-    <string name="drive_backup_role_receiver">מקבל (S24 - מוריד גיבויים)</string>
     <string name="drive_backup_last_upload">העלאה אחרונה לענן: %1$s</string>
-    <string name="drive_backup_no_uploads">אין העלאות לענן עדיין</string>
     <string name="drive_backup_uploading">מעלה גיבוי ל-Google Drive…</string>
     <string name="drive_backup_checking">בודק גיבויים ב-Google Drive…</string>
     <string name="drive_backup_downloading">מוריד גיבוי מהענן…</string>
-    <string name="drive_backup_ready_title">גיבוי מוכן לשחזור</string>
     <string name="drive_backup_ready_desc">הגיבוי האחרון מהענן מ-%1$s הורד ואומת. הלוח הנוכחי יישמר עד לאישורך.</string>
-    <string name="drive_backup_restore_action">שחזר</string>
-    <string name="drive_backup_check_now">בדוק גיבויים בענן עכשיו</string>
-    <string name="drive_backup_queue_latest">הוסף לתור את הגיבוי האחרון להעלאה</string>
     <string name="drive_backup_status_up_to_date">הגיבויים בענן מעודכנים.</string>
     <string name="drive_backup_status_no_cloud_backups">לא נמצאו גיבויים ב-Google Drive.</string>
     <string name="drive_backup_error_network">שגיאת רשת. יתבצע ניסיון חוזר בחיבור.</string>
     <string name="drive_backup_error_auth">אימות Google נכשל. אנא בדוק את הגדרות Google Cloud והתחבר שוב.</string>
     <string name="drive_backup_error_download">הורדת הגיבוי מהענן נכשלה. לחץ לבדיקה כדי לנסות שוב.</string>
     <string name="drive_backup_restore_failed_retry">לא ניתן לטעון את הפרופילים. אפשר לנסות שוב.</string>
-    <string name="drive_backup_upload_completed">גיבוי ענן הועלה בהצלחה.</string>
     <string name="drive_backup_no_account_selected">לא נבחר חשבון Google.</string>
 
     <!-- Shared Folder Backup Sync (Debug) -->
-    <string name="shared_folder_section_title">תיקיית גיבוי משותפת</string>
     <string name="shared_folder_setup_title">הגדרת תיקיית פרופילים</string>
     <string name="shared_folder_watch_tutorial">מדריך לשיתוף תיקיית פרופילים</string>
     <string name="shared_folder_tutorial_next">הבא</string>
     <string name="shared_folder_tutorial_done">סיום</string>
-    <string name="shared_folder_tutorial_failed">לא ניתן לפתוח את השקופית.</string>
     <string name="shared_folder_tutorial_page">שלב %1$d מתוך %2$d. %3$s</string>
     <string name="shared_folder_tutorial_menu">לחץ על שלוש הנקודות ליד תיקיית הפרופילים.</string>
     <string name="shared_folder_tutorial_share">בחר שיתוף בתפריט התיקייה.</string>
@@ -489,17 +439,12 @@
     <string name="shared_folder_setup_checking">בודק גישה לתיקייה…</string>
     <string name="shared_folder_setup_error">לא הצלחנו לאמת את הגישה לתיקייה. בדקו שיש לכם הרשאת עריכה או בחרו תיקייה אחרת ב־Google Drive או בשירות נתמך אחר.</string>
     <string name="shared_folder_clear_button">נתק תיקייה</string>
-    <string name="shared_folder_selected">תיקייה שנבחרה: %1$s</string>
     <string name="shared_folder_not_selected">לא נבחרה תיקיית פרופילים</string>
     <string name="shared_folder_last_copy">שמירה אחרונה לתיקייה: %1$s</string>
-    <string name="shared_folder_no_copies">עדיין לא נשמרו כאן פרופילים ממכשיר זה</string>
     <string name="shared_folder_copying">הפרופילים נשמרים בתיקייה…</string>
     <string name="shared_folder_checking">מחפש פרופילים שמורים…</string>
     <string name="shared_folder_downloading">הפרופילים מועתקים מהתיקייה…</string>
-    <string name="shared_folder_ready_title">הפרופילים מוכנים לטעינה</string>
     <string name="shared_folder_ready_desc">הפרופילים שנשמרו ב־%1$s מוכנים. אישור יחליף את הפרופילים שבמכשיר זה.</string>
-    <string name="shared_folder_restore_now">שחזר את כל הפרופילים</string>
-    <string name="shared_folder_back_up_now">גבה את כל הפרופילים</string>
     <string name="shared_folder_status_up_to_date">עותק זה של הפרופילים כבר שמור בתיקייה.</string>
     <string name="shared_folder_status_no_backups">עדיין לא נמצאו פרופילים שמורים בתיקייה זו.</string>
     <string name="shared_folder_error_revoked">הגישה לתיקייה אבדה. פתח את הגדרות תיקיית הפרופילים ובחר אותה שוב.</string>
@@ -538,7 +483,6 @@
     <string name="board_sharing_child_no_published_boards">עדיין לא נמצאו לוחות שפורסמו בתיקייה זו. פרסמו לוח ממכשיר המטפל ולחצו על ״רענון לוחות שפורסמו״.</string>
     <string name="board_sharing_child_disconnect_setup">ניתוק מכשיר הילד</string>
     <string name="board_sharing_child_folder_connected">תיקיית הילד מחוברת: %1$s</string>
-    <string name="board_sharing_child_folder_not_connected">לא חוברה תיקייה למכשיר הילד</string>
     <string name="board_sharing_child_assign_profile_label">בחירת פרופיל</string>
     <string name="board_sharing_child_assigned_profile_value">פרופיל משויך: %1$s</string>
     <string name="board_sharing_child_no_profile_assigned">יש לבחור פרופיל</string>
@@ -551,6 +495,7 @@
     <string name="child_board_update_available">קיים עדכון לוח מאושר</string>
     <string name="child_board_downloading">מוריד עדכון לוח… ניתן להמשיך להשתמש בלוח</string>
     <string name="child_board_updated_success">הלוח עודכן למהדורה האחרונה (%1$d).</string>
+    <string name="child_board_updated_in_other_profile">הפרופיל ״%1$s״ עודכן למהדורה %2$d. כדי לראות את הלוח המעודכן, יש לפתוח את הפרופיל הזה.</string>
     <string name="child_board_already_up_to_date">הלוח כבר מעודכן למהדורה האחרונה.</string>
     <string name="child_board_update_failed">עדכון הלוח נכשל. הלוח הנוכחי נשמר ללא שינוי.</string>
     <string name="child_board_access_revoked">הגישה לתיקייה המשותפת אבדה. בקש ממטפל לחבר את התיקייה מחדש.</string>
@@ -590,13 +535,8 @@
     <string name="caregiver_seat_generic_error">לא ניתן לעדכן את פרטי המושבים כעת. נסה שוב.</string>
     <string name="board_settings_open_caregiver">הגדרות מטפל</string>
     <string name="board_settings_refresh_updates">בדיקת עדכונים ללוח</string>
-    <string name="system_family_plus_required">גיבוי אוטומטי דורש מנוי Family Plus</string>
-    <string name="system_automatic_backups_on">גיבוי אוטומטי פעיל</string>
-    <string name="system_automatic_backups_off">גיבוי אוטומטי כבוי</string>
     <string name="system_reconnect_folder">יש לחבר את התיקייה מחדש</string>
-    <string name="system_folder_connected">התיקייה מחוברת</string>
     <string name="system_change_folder">החלפת תיקייה</string>
-    <string name="system_caregiver_invites_unavailable">הזמנות אינן זמינות</string>
     <string name="system_section_expanded">פתוח</string>
     <string name="system_section_collapsed">סגור</string>
     <string name="system_file_one_profile">פרופיל אחד</string>
@@ -612,6 +552,13 @@
     <!-- Microsoft OneDrive Folder Picker & Auth -->
     <string name="onedrive_folder_setup_options">חשבון OneDrive והגדרת תיקיות</string>
     <string name="onedrive_child_setup_options">חשבון OneDrive וקישורי שיתוף</string>
+    <string name="google_drive_board_mobile_data">העלאת לוחות ל־Google Drive דרך נתונים סלולריים</string>
+    <string name="google_drive_board_mobile_data_help">כשהאפשרות פעילה, פרסום הלוח מתבצע ישירות לתיקיית Google Drive שאישרתם. כשהאפשרות כבויה, פרסום הלוח מתבצע לתיקייה שחוברה דרך Android.</string>
+    <string name="google_drive_board_selected_folder">תיקיית הפרסום ב־Google Drive: %1$s</string>
+    <string name="google_drive_board_change_folder">אישור או שינוי תיקיית הפרסום ב־Google Drive</string>
+    <string name="google_drive_board_authorization_required">לא ניתן לפרסם ל־Google Drive. פתחו את הגדרות התיקייה ואשרו שוב את הגישה לתיקייה.</string>
+    <string name="google_drive_board_folder_not_writable">בחרו תיקייה ב־Google Drive עם הרשאת עריכה.</string>
+    <string name="google_drive_board_client_not_registered">גרסה זו של MyAACApp דורשת רישום לקוח OAuth ל־Android ב־Google Cloud כדי להתחבר ל־Drive.</string>
     <string name="onedrive_picker_caregiver_title">בחירת תיקיית OneDrive</string>
     <string name="onedrive_picker_child_title">בחירת תיקיית OneDrive למכשיר הילד</string>
     <string name="onedrive_picker_caregiver_subtitle">בחרו תיקייה עם הרשאת עריכה לפרסום עדכוני לוח.</string>

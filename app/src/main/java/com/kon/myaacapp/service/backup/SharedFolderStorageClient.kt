@@ -352,14 +352,13 @@ class SafSharedFolderStorageClient(
 class CompositeSharedFolderStorageClient(
     private val safClient: SharedFolderStorageClient,
     private val oneDriveClient: SharedFolderStorageClient,
+    private val googleDriveBoardClient: GoogleDriveBoardStorageClient? = null,
 ) : SharedFolderStorageClient {
 
-    private fun delegateFor(treeUri: Uri): SharedFolderStorageClient {
-        return if (com.kon.myaacapp.service.backup.onedrive.OneDriveFolderRef.isOneDriveUri(treeUri)) {
-            oneDriveClient
-        } else {
-            safClient
-        }
+    private fun delegateFor(treeUri: Uri): SharedFolderStorageClient = when {
+        googleDriveBoardClient != null && GoogleDriveBoardStorageClient.isDirectFolder(treeUri) -> googleDriveBoardClient
+        com.kon.myaacapp.service.backup.onedrive.OneDriveFolderRef.isOneDriveUri(treeUri) -> oneDriveClient
+        else -> safClient
     }
 
     override suspend fun takePersistableFolderPermission(treeUri: Uri): Result<String> =

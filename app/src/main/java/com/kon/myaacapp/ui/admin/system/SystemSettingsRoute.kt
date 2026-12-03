@@ -97,6 +97,13 @@ fun SystemSettingsRoute(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
     ) { }
 
+    val googleDriveBoardFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        // Play services can return its error status in a non-OK result.
+        result.data?.let { systemSettingsViewModel.onAction(SystemSettingsAction.GoogleDriveBoardFolderResult(it)) }
+    }
+
     fun finishNativeFolderSelection(treeUri: Uri?): Uri? {
         val selected = OneDriveDocumentsProvider.finishFolderSelection(context, treeUri)
         if (selected == null && OneDriveDocumentsProvider.isOneDrivePickerUri(context, treeUri)) {
@@ -222,7 +229,7 @@ fun SystemSettingsRoute(
                     context.startActivity(
                         Intent.createChooser(
                             shareIntent,
-                            context.getString(effect.titleRes),
+                            resources.getString(effect.titleRes),
                         )
                     )
                 }
@@ -281,6 +288,10 @@ fun SystemSettingsRoute(
                     sharedFolderPickerLauncher.launch(null)
                 }
 
+                is SystemSettingsEffect.LaunchGoogleDriveBoardFolderPicker -> {
+                    googleDriveBoardFolderLauncher.launch(IntentSenderRequest.Builder(effect.intent.intentSender).build())
+                }
+
                 is SystemSettingsEffect.OpenDriveFolderSharing -> {
                     val sender = withContext(Dispatchers.IO) {
                         runCatching {
@@ -299,7 +310,7 @@ fun SystemSettingsRoute(
                         val drive = context.packageManager.getLaunchIntentForPackage("com.google.android.apps.docs")
                         val clipboard = context.getSystemService(ClipboardManager::class.java)
                         val copied = drive != null && clipboard != null && runCatching {
-                            val clip = ClipData.newPlainText(context.getString(R.string.shared_folder_share_email), effect.recipient)
+                            val clip = ClipData.newPlainText(resources.getString(R.string.shared_folder_share_email), effect.recipient)
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                 clip.description.extras = PersistableBundle().apply {
                                     putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
@@ -308,11 +319,11 @@ fun SystemSettingsRoute(
                             clipboard.setPrimaryClip(clip)
                         }.isSuccess
                         val opened = drive != null && runCatching { context.startActivity(drive) }.isSuccess
-                        val folderName = effect.folderName ?: context.getString(R.string.shared_folder_share_folder)
+                        val folderName = effect.folderName ?: resources.getString(R.string.shared_folder_share_folder)
                         val message = when {
-                            opened && copied -> context.getString(R.string.shared_folder_share_manual, folderName)
-                            opened -> context.getString(R.string.shared_folder_share_manual_no_clip, folderName)
-                            else -> context.getString(R.string.shared_folder_share_drive_unavailable)
+                            opened && copied -> resources.getString(R.string.shared_folder_share_manual, folderName)
+                            opened -> resources.getString(R.string.shared_folder_share_manual_no_clip, folderName)
+                            else -> resources.getString(R.string.shared_folder_share_drive_unavailable)
                         }
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     }

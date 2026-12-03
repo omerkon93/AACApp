@@ -2,7 +2,6 @@ package com.kon.myaacapp.service.backup
 
 import android.content.Context
 import android.util.Log
-import androidx.annotation.VisibleForTesting
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -23,9 +22,6 @@ class DriveBackupUploadWorker(
     companion object {
         private const val TAG = "DriveUploadWorker"
         const val UNIQUE_WORK_NAME = "myaac_drive_backup_upload"
-
-        @VisibleForTesting
-        internal var overrideGoogleDriveBackupManagerForTesting: GoogleDriveBackupManager? = null
 
         fun enqueue(context: Context) {
             runCatching {
@@ -55,10 +51,8 @@ class DriveBackupUploadWorker(
         }
 
         try {
-            val manager = overrideGoogleDriveBackupManagerForTesting ?: run {
-                val app = applicationContext as? MyApplication ?: return@withContext Result.failure()
-                app.appContainer.googleDriveBackupManager
-            }
+            val app = applicationContext as? MyApplication ?: return@withContext Result.failure()
+            val manager = app.appContainer.googleDriveBackupManager
 
             val uploadResult = manager.uploadPendingSnapshotInternal()
             if (uploadResult.isSuccess) {
