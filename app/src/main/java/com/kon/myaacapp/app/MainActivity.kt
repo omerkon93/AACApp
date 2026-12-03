@@ -29,6 +29,7 @@ import com.kon.myaacapp.ui.admin.AdminDashboardRoute
 import com.kon.myaacapp.ui.admin.AdminDashboardScreen
 import com.kon.myaacapp.ui.communication.CommunicationRoute
 import com.kon.myaacapp.ui.communication.MainCommunicationScreen
+import com.kon.myaacapp.ui.communication.rememberCaregiverUnlock
 import com.kon.myaacapp.ui.profile.ProfileManagerRoute
 import com.kon.myaacapp.ui.profile.ProfileManagerScreen
 import com.kon.myaacapp.ui.theme.MyAACAppTheme
@@ -105,13 +106,10 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
 
-                                    val onNavigateToAdmin: () -> Unit =
-                                        remember(navController, application) {
-                                            {
-                                                application.appContainer.roleSessionManager.unlockCaregiverMode()
-                                                navController.navigate("admin")
-                                            }
-                                        }
+                                    val requestCaregiverUnlock = rememberCaregiverUnlock(onUnlocked = {
+                                        application.appContainer.roleSessionManager.unlockCaregiverMode()
+                                        navController.navigate("admin")
+                                    })
 
                                     CommunicationRoute(
                                         viewModelFactory =
@@ -121,7 +119,7 @@ class MainActivity : ComponentActivity() {
                                         onNavigateBackFromRoot =
                                             onNavigateBackFromRoot,
                                         onNavigateToAdmin =
-                                            onNavigateToAdmin,
+                                            requestCaregiverUnlock,
                                     ) { state, onAction ->
                                         MainCommunicationScreen(
                                             state = state,
@@ -131,8 +129,9 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 composable("admin") {
-                                    LaunchedEffect(application) {
-                                        application.appContainer.roleSessionManager.unlockCaregiverMode()
+                                    if (!application.appContainer.roleSessionManager.isCaregiver) {
+                                        LaunchedEffect(navController) { navController.popBackStack("grid", false) }
+                                        return@composable
                                     }
 
                                     val onNavigateBack =
@@ -203,8 +202,9 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 composable("profiles") {
-                                    LaunchedEffect(application) {
-                                        application.appContainer.roleSessionManager.unlockCaregiverMode()
+                                    if (!application.appContainer.roleSessionManager.isCaregiver) {
+                                        LaunchedEffect(navController) { navController.popBackStack("grid", false) }
+                                        return@composable
                                     }
 
                                     val onNavigateBack =

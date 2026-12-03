@@ -15,11 +15,8 @@
     <string name="bottom_nav_system">System</string>
 
     <!-- Authentication & Admin Modes -->
-    <string name="admin_access">Admin Access</string>
     <string name="board_settings_open_caregiver">Caregiver settings</string>
     <string name="board_settings_refresh_updates">Check for board updates</string>
-    <string name="enter_admin_password">Enter Admin Password</string>
-    <string name="password">Password</string>
     <string name="admin_tab_settings">Tile Settings</string>
     <string name="admin_tab_statistics">Data &amp; Statistics</string>
     <string name="admin_tab_system">System Settings</string>
@@ -35,7 +32,10 @@
     <string name="installing_lang">Installing language…</string>
     <string name="lang_download_failed">Language download failed: %1$s</string>
     <string name="retry">Retry</string>
-    <string name="wrong_pin">Wrong PIN</string>
+    <string name="caregiver_screen_lock_unlock">Confirm your screen lock to open caregiver settings.</string>
+    <string name="caregiver_screen_lock_required">Set a screen lock in Android Settings to open caregiver settings.</string>
+    <string name="caregiver_screen_lock_unavailable">Android couldn’t open screen-lock verification. Try again from the board.</string>
+    <string name="caregiver_open_android_settings">Open Android settings</string>
     <string name="tile_hidden">Hidden</string>
     <string name="grammatical_gender">Grammatical Gender</string>
     <string name="male">Male</string>

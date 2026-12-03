@@ -8,7 +8,6 @@ import com.kon.myaacapp.data.repository.ProfileRepository
 import com.kon.myaacapp.data.repository.SettingsRepository
 import com.kon.myaacapp.domain.model.CombinedTile
 import com.kon.myaacapp.domain.model.TileType
-import com.kon.myaacapp.domain.role.RoleSessionManager
 import com.kon.myaacapp.domain.service.AACTileService
 import com.kon.myaacapp.domain.service.SentenceManager
 import com.kon.myaacapp.domain.usecase.tile.IncrementTileClickUseCase
@@ -49,7 +48,6 @@ class CommunicationViewModel(
     private val textToSpeechHelper: TextToSpeechHelper = TextToSpeechHelper(application),
     private val profileRepository: ProfileRepository? = null,
     private val boardSharingManager: BoardSharingManager? = null,
-    private val roleSessionManager: RoleSessionManager? = null,
 ) : AndroidViewModel(application) {
 
     private val tileService =
@@ -405,7 +403,6 @@ class CommunicationViewModel(
 
             CommunicationAction
                 .AdminSettingsClicked -> {
-                roleSessionManager?.unlockCaregiverMode()
                 emitEffect(
                     CommunicationEffect
                         .OpenAdminSettings

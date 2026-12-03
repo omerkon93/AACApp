@@ -9,6 +9,7 @@ import android.net.Uri
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -42,6 +43,7 @@ import com.kon.myaacapp.domain.role.RoleAccessDeniedException
 import com.kon.myaacapp.domain.role.RoleSessionManager
 import com.kon.myaacapp.domain.usecase.tile.IncrementTileClickUseCase
 import com.kon.myaacapp.domain.usecase.tile.ObserveTilesUseCase
+import com.kon.myaacapp.ui.communication.CommunicationAction
 import com.kon.myaacapp.service.backup.AutomaticBackupManager
 import com.kon.myaacapp.service.backup.BackupService
 import com.kon.myaacapp.service.backup.BoardPublicationRecord
@@ -250,7 +252,7 @@ class FamilyBoardSharingInstrumentedTest {
                     .getString(R.string.child_board_get_latest_button)
             }
             val settings = composeRule.onNodeWithContentDescription("Caregiver settings")
-            val pinDialog = composeRule.onNodeWithText("Admin Access")
+            var caregiverRequests = 0
             val communicationVm = CommunicationViewModel(
                 application = application,
                 settingsRepository = child.settingsRepository,
@@ -259,7 +261,6 @@ class FamilyBoardSharingInstrumentedTest {
                 communicationSessionController = CommunicationSessionController(),
                 profileRepository = child.profileRepository,
                 boardSharingManager = child.boardSharingManager,
-                roleSessionManager = child.roleSessionManager,
             )
 
             composeRule.setContent {
@@ -274,7 +275,13 @@ class FamilyBoardSharingInstrumentedTest {
                     MyAACAppTheme {
                         MainCommunicationScreen(
                             state = uiState,
-                            onAction = communicationVm::onAction,
+                            onAction = { action ->
+                                if (action == CommunicationAction.AdminSettingsClicked) {
+                                    caregiverRequests++
+                                } else {
+                                    communicationVm.onAction(action)
+                                }
+                            },
                         )
                     }
                 }
@@ -290,9 +297,10 @@ class FamilyBoardSharingInstrumentedTest {
                 0,
                 composeRule.onAllNodesWithText(getLatestLabel).fetchSemanticsNodes().size,
             )
-            settings.performClick()
-            pinDialog.assertIsDisplayed()
-            composeRule.onNodeWithText("Cancel").performClick()
+            settings.performTouchInput { click() }
+            composeRule.runOnIdle { assertEquals(0, caregiverRequests) }
+            settings.performTouchInput { longClick() }
+            composeRule.runOnIdle { assertEquals(1, caregiverRequests) }
 
             // Caregiver unlocks caregiver mode, connects read-only folder, and assigns Noa's profile
             child.roleSessionManager.unlockCaregiverMode()
@@ -308,7 +316,7 @@ class FamilyBoardSharingInstrumentedTest {
             val pubRecord = caregiver.boardSharingManager.publishBoard("noa_child_profile").getOrThrow()
             assertEquals(1L, pubRecord.revision)
             settings.performClick()
-            pinDialog.assertDoesNotExist()
+            composeRule.runOnIdle { assertEquals(1, caregiverRequests) }
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 composeRule.onAllNodesWithText(getLatestLabel).fetchSemanticsNodes().isNotEmpty()
             }
@@ -377,7 +385,7 @@ class FamilyBoardSharingInstrumentedTest {
             }
             child.storageClient.omitFileFromNextListing = rev2.archiveFileName
             settings.performClick()
-            pinDialog.assertDoesNotExist()
+            composeRule.runOnIdle { assertEquals(1, caregiverRequests) }
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 communicationVm.state.value.isBoardUpdateAvailable
             }
@@ -409,8 +417,7 @@ class FamilyBoardSharingInstrumentedTest {
             composeRule.onNodeWithText("Mango").assertIsDisplayed()
 
             settings.performTouchInput { longClick() }
-            pinDialog.assertIsDisplayed()
-            composeRule.onNodeWithText("Cancel").performClick()
+            composeRule.runOnIdle { assertEquals(2, caregiverRequests) }
 
             // Verify child role cannot publish or run full restore
             val publishFromChild = child.boardSharingManager.publishBoard("noa_child_profile")

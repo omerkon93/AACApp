@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -47,29 +46,28 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -254,22 +252,6 @@ fun MainCommunicationScreenContent(
     onGetLatestBoardClick: () -> Unit = {},
     onRefreshBoardUpdates: (() -> Unit)? = null,
 ) {
-    var showPinDialog by remember { mutableStateOf(false) }
-
-    if (showPinDialog) {
-        CompositionLocalProvider(
-            LocalLayoutDirection provides interfaceLayoutDirection,
-        ) {
-            AdminPinDialog(
-                onDismiss = { showPinDialog = false },
-                onConfirm = {
-                    showPinDialog = false
-                    onNavigateToAdmin()
-                },
-            )
-        }
-    }
-
     CompositionLocalProvider(
         LocalLayoutDirection provides boardLayoutDirection,
     ) {
@@ -285,7 +267,7 @@ fun MainCommunicationScreenContent(
                 SentenceBar(
                     sentence = sentence,
                     userGender = userGender,
-                    onSettingsClick = { showPinDialog = true },
+                    onSettingsClick = onNavigateToAdmin,
                     onRefreshBoardUpdates = onRefreshBoardUpdates,
                     imageScale = barTileImageScale,
                     titleScale = barTileTitleScale,
@@ -300,7 +282,7 @@ fun MainCommunicationScreenContent(
                 onClear = onClear,
                 onBackspace = onBackspace,
                 onBack = onBackClick,
-                onSettingsClick = { showPinDialog = true },
+                onSettingsClick = onNavigateToAdmin,
                 onRefreshBoardUpdates = onRefreshBoardUpdates,
                 onHomeClick = onHomeClick,
                 showSettingsFallback = !showSentenceBar,
@@ -770,15 +752,31 @@ private fun BoardSettingsButton(
 ) {
     val settingsLabel = stringResource(R.string.board_settings_open_caregiver)
     val refreshLabel = stringResource(R.string.board_settings_refresh_updates)
+    val openSettings by rememberUpdatedState(onSettingsClick)
+    val gestures = if (onRefreshBoardUpdates != null) {
+        Modifier.combinedClickable(
+            role = Role.Button,
+            onClickLabel = refreshLabel,
+            onClick = onRefreshBoardUpdates,
+            onLongClickLabel = settingsLabel,
+            onLongClick = onSettingsClick,
+        )
+    } else {
+        Modifier
+            .pointerInput(Unit) {
+                detectTapGestures(onLongPress = { openSettings() })
+            }
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                onLongClick(label = settingsLabel) {
+                    openSettings()
+                    true
+                }
+            }
+    }
 
     Box(
-        modifier = modifier.combinedClickable(
-            role = Role.Button,
-            onClickLabel = if (onRefreshBoardUpdates != null) refreshLabel else settingsLabel,
-            onClick = onRefreshBoardUpdates ?: onSettingsClick,
-            onLongClickLabel = settingsLabel,
-            onLongClick = onSettingsClick.takeIf { onRefreshBoardUpdates != null },
-        ),
+        modifier = modifier.then(gestures),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -818,61 +816,6 @@ fun ActionButton(
             modifier = Modifier.size((32 * scale).dp)
         )
     }
-}
-
-@Composable
-fun AdminPinDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    var pin by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.admin_access)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.enter_admin_password))
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = {
-                        if (it.length <= 4 && it.all { char -> char.isDigit() }) {
-                            pin = it
-                            error = false
-                        }
-                    },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                    isError = error,
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.password)) }
-                )
-                if (error) {
-                    Text(
-                        text = stringResource(R.string.wrong_pin),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (pin == "1234") {
-                    onConfirm()
-                } else {
-                    error = true
-                }
-            }) {
-                Text(stringResource(R.string.ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
 }
 
 @Composable

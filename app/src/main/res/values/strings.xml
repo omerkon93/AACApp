@@ -15,9 +15,6 @@
     <string name="bottom_nav_system">מערכת</string>
 
     <!-- Authentication & Admin Modes -->
-    <string name="admin_access">גישת מנהל</string>
-    <string name="enter_admin_password">הזן סיסמת מנהל</string>
-    <string name="password">סיסמה</string>
     <string name="admin_tab_settings">הגדרות אריחים</string>
     <string name="admin_tab_statistics">נתונים וסטטיסטיקה</string>
     <string name="admin_tab_system">הגדרות מערכת</string>
@@ -33,7 +30,10 @@
     <string name="installing_lang">מתקין שפה…</string>
     <string name="lang_download_failed">הורדת שפה נכשלה: %1$s</string>
     <string name="retry">נסה שוב</string>
-    <string name="wrong_pin">PIN שגוי</string>
+    <string name="caregiver_screen_lock_unlock">אמתו את נעילת המסך כדי לפתוח את הגדרות המטפל.</string>
+    <string name="caregiver_screen_lock_required">הגדירו נעילת מסך בהגדרות Android כדי לפתוח את הגדרות המטפל.</string>
+    <string name="caregiver_screen_lock_unavailable">לא ניתן לפתוח את מסך האימות של Android. נסו שוב מלוח התקשורת.</string>
+    <string name="caregiver_open_android_settings">פתיחת הגדרות Android</string>
     <string name="tile_hidden">מוסתר</string>
     <string name="grammatical_gender">מגדר דקדוקי</string>
     <string name="male">זכר</string>

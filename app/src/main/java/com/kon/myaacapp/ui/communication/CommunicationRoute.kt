@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -26,6 +27,7 @@ fun CommunicationRoute(
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val requestCaregiverSettings by rememberUpdatedState(onNavigateToAdmin)
 
     val communicationViewModel:
             CommunicationViewModel =
@@ -49,7 +51,6 @@ fun CommunicationRoute(
     LaunchedEffect(
         communicationViewModel,
         onNavigateBackFromRoot,
-        onNavigateToAdmin,
     ) {
         communicationViewModel.effects.collect { effect ->
             when (effect) {
@@ -60,7 +61,7 @@ fun CommunicationRoute(
 
                 CommunicationEffect
                     .OpenAdminSettings -> {
-                    onNavigateToAdmin()
+                    requestCaregiverSettings()
                 }
 
                 is CommunicationEffect.ShowError -> {

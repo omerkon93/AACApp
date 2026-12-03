@@ -433,6 +433,5 @@ class AppContainer(
                 communicationSessionController,
             profileRepository = profileRepository,
             boardSharingManager = boardSharingManager,
-            roleSessionManager = roleSessionManager,
         )
 }
