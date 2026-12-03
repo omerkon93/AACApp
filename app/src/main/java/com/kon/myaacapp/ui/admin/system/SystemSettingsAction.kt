@@ -142,8 +142,6 @@ sealed interface SystemSettingsAction {
 
     data object PublishSelectedBoardClicked : SystemSettingsAction
 
-    data object ConnectChildSharedFolderClicked : SystemSettingsAction
-
     data class ChildSharedFolderSelected(
         val treeUri: Uri,
     ) : SystemSettingsAction
@@ -155,7 +153,6 @@ sealed interface SystemSettingsAction {
         val profileName: String,
     ) : SystemSettingsAction
 
-    data object ClearChildSetupClicked : SystemSettingsAction
 
     // Two Caregiver Seats (Milestone 2)
     data object SignInCaregiverAccountClicked : SystemSettingsAction

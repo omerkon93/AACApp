@@ -338,7 +338,7 @@
     <string name="active_sessions_info_desc">Number of days app usage was recorded.</string>
 
     <!-- Automatic Backups & Recovery -->
-    <string name="profile_backups_title">Backups</string>
+    <string name="profile_backups_title">Backup</string>
     <string name="backups_last_saved">Last backup: %1$s</string>
     <string name="backups_none_yet">No backups yet</string>
     <string name="backups_restore_button">Restore version</string>
@@ -389,16 +389,16 @@
     <string name="shared_folder_tutorial_editor">Open the role menu and choose Editor.</string>
     <string name="shared_folder_tutorial_send">Tap Send to share the folder.</string>
     <string name="profile_folder_guide_title">Profile folder setup guide</string>
-    <string name="profile_folder_guide_open_settings">In System Settings, under “Board sharing”, open “Publish a board” and tap “Connect folder” (or “Profile folder settings”).</string>
-    <string name="profile_folder_guide_open_picker">Tap “Choose profile folder” to open the folder picker.</string>
+    <string name="profile_folder_guide_open_settings">In System Settings, open Board sharing → Define shared folder.</string>
+    <string name="profile_folder_guide_open_picker">Tap Choose folder, then Browse folders.</string>
     <string name="profile_folder_guide_open_locations">Tap the three-line menu at the top to check where you are saving profiles.</string>
     <string name="profile_folder_guide_select_drive">From the menu, select Drive with the desired Google account, then navigate to where you want to store profiles.</string>
     <string name="profile_folder_guide_create_folder">Tap the new-folder icon to create a folder. If you already have a profile folder, open it and skip to step 7.</string>
     <string name="profile_folder_guide_name_folder">Enter a folder name, such as “Profile Folder”, and tap OK.</string>
     <string name="profile_folder_guide_use_folder">Once inside the desired folder, tap “Use this folder”.</string>
     <string name="profile_folder_guide_allow">Tap “Allow” to grant MyAACApp access to the selected folder.</string>
-    <string name="profile_folder_guide_connected">All set! You can now select a profile and tap “Publish board for child” under “Publish a board”.</string>
-    <string name="profile_sharing_guide_open">In Profile folder settings, tap “Share profile folder in Drive”.</string>
+    <string name="profile_folder_guide_connected">In Board sharing, choose a profile and tap Upload profile.</string>
+    <string name="profile_sharing_guide_open">Under Define shared folder, tap “Share profile folder in Drive”.</string>
     <string name="profile_sharing_guide_enter_email">Enter the Google account email used on the second device and tap “Continue in Drive”. The app opens Drive and copies the email address.</string>
     <string name="profile_sharing_guide_find_folder">In Drive, find the folder you connected to MyAACApp.</string>
     <string name="profile_sharing_guide_open_menu">Tap the three dots next to the folder name.</string>
@@ -409,8 +409,8 @@
     <string name="profile_sharing_guide_manage_access">To check who has access, open the folder’s three-dot menu again and tap “Manage access”.</string>
     <string name="profile_sharing_guide_verify_access">Confirm that the second device’s account appears with “Editor” access. On the second device, open the shared-folder connection guide in Profile folder settings.</string>
     <string name="profile_connection_guide_title">Shared folder connection guide</string>
-    <string name="profile_connection_guide_open_settings">On the child device (or second caregiver device), open System Settings under “Board sharing” and tap “Connect folder”.</string>
-    <string name="profile_connection_guide_open_picker">Tap “Choose profile folder” to open the folder picker.</string>
+    <string name="profile_connection_guide_open_settings">On the child device, open Board sharing → Define shared folder.</string>
+    <string name="profile_connection_guide_open_picker">Tap Choose folder, then Browse folders for Google Drive. For a newly shared OneDrive folder, use Connect with a OneDrive link.</string>
     <string name="profile_connection_guide_shared_with_me">Open Drive on the account the folder was shared with and tap “Shared with me”. To switch to Drive, tap the three-line menu at the top and choose the account.</string>
     <string name="profile_connection_guide_open_folder">Tap the shared profile folder. The “Use this folder” button becomes active once you enter the folder itself.</string>
     <string name="profile_connection_guide_use_folder">Confirm the folder name at the top and tap “Use this folder”.</string>
@@ -421,8 +421,8 @@
     <string name="profile_troubleshooting_guide_permissions">On the first device, open the folder menu in Drive and choose “Manage access”. Make sure the second device’s account has “Editor” access, then reopen the folder picker on the second device.</string>
     <string name="profile_troubleshooting_guide_open_folder">If “Can’t use this folder” appears while viewing Drive or “Shared with me”, open the profile folder itself to enable the selection button.</string>
     <string name="profile_transfer_guide_title">Publish and update shared board guide</string>
-    <string name="profile_transfer_guide_save">On the caregiver device, under “Board sharing”, open “Publish a board”, choose a profile, and tap “Publish board for child”.</string>
-    <string name="profile_transfer_guide_check_save">Wait for publishing to finish and check that the latest publish time and revision appear.</string>
+    <string name="profile_transfer_guide_save">On the caregiver device, open Board sharing, choose a profile, and tap Upload profile.</string>
+    <string name="profile_transfer_guide_check_save">Wait for the upload confirmation.</string>
     <string name="profile_transfer_guide_load">On the child device, make sure the shared folder is connected and the published profile is selected. On the communication board, tap the gear icon to check for updates.</string>
     <string name="profile_transfer_guide_confirm">When “Get latest board” appears, tap it to update the assigned profile without changing other profiles or device settings.</string>
     <string name="shared_folder_share_title">Share profile folder in Drive</string>
@@ -435,7 +435,11 @@
     <string name="shared_folder_share_drive_unavailable">Google Drive couldn’t be opened. Open your storage app and share the profile folder there.</string>
     <string name="shared_folder_setup_manage">Profile folder settings</string>
     <string name="shared_folder_choose">Choose profile folder</string>
-    <string name="shared_folder_setup_instructions">To share boards between caregiver and child devices, install Google Drive and sign in on each device. In the folder picker, open the menu, select Drive, open or create a folder, and tap “Use this folder.”\n\nUsing different Google accounts? Share the folder with the other caregiver as an Editor (or Viewer for a child device) and open it under “Shared with me.”\n\nYou can also use another storage provider that appears in the picker. For manual file transfers, open Backups → More options.</string>
+    <string name="shared_folder_setup_hint">Choose the folder this device uses to share boards.</string>
+    <string name="shared_folder_current_publishing">Publishing to %1$s</string>
+    <string name="shared_folder_more_options">More options</string>
+    <string name="shared_folder_guides_title">Folder setup guides</string>
+    <string name="shared_folder_setup_instructions">In Google Drive, choose or create a folder and share it with the child’s account as a Viewer. On the child device, choose the same folder from “Shared with me” in the Drive picker.\n\nFor OneDrive, sign in under More options → OneDrive account. Share the folder with view access. On the child device, use Choose folder → Connect with a OneDrive link.\n\nAfter choosing a profile, tap the gear on the board to check for updates.</string>
     <string name="shared_folder_setup_verified">Connected to your profile folder: %1$s</string>
     <string name="shared_folder_setup_ready">Profile folder ready: %1$s</string>
     <string name="shared_folder_setup_checking">Checking folder access…</string>
@@ -455,6 +459,12 @@
 
     <!-- Family Plus Board Sharing & Caregiver/Child Roles -->
     <string name="board_sharing_section_title">Board sharing</string>
+    <string name="board_sharing_define_folder">Define shared folder</string>
+    <string name="board_sharing_choose_folder">Choose folder</string>
+    <string name="board_sharing_folder_name">Shared folder: %1$s</string>
+    <string name="board_sharing_receive_only">You can receive boards from this folder. Uploading requires edit access.</string>
+    <string name="board_sharing_upload_profile">Upload profile</string>
+    <string name="board_sharing_refresh_profiles">Refresh profiles</string>
     <string name="board_sharing_family_required">An active Family Plus entitlement is required to publish shared boards.</string>
     <string name="board_sharing_caregiver_only">This action is available in caregiver mode only.</string>
 
@@ -478,11 +488,13 @@
 
     <!-- Child Device Setup & Scoped Update -->
     <string name="board_sharing_child_setup_heading">Child device</string>
-    <string name="board_sharing_child_setup_desc">Connect the shared folder with read-only access and choose a profile. Tap the gear on the board to check for updates. Press and hold for caregiver settings.</string>
+    <string name="board_sharing_child_setup_desc">On the board, tap the gear to check for updates. Press and hold for caregiver settings.</string>
     <string name="board_sharing_child_connect_prompt">Connect the shared folder to choose a published board for the child device.</string>
     <string name="board_sharing_child_connect_folder">Connect folder</string>
+    <string name="board_sharing_child_browse_folders">Browse folders</string>
+    <string name="board_sharing_child_onedrive_shared_hint">Use a link the first time you connect a shared OneDrive folder.</string>
     <string name="board_sharing_child_manage_setup">Manage setup</string>
-    <string name="board_sharing_child_no_published_boards">No published boards found in this folder yet. Publish a board on the caregiver device, then tap Refresh published boards.</string>
+    <string name="board_sharing_child_no_published_boards">No published profiles yet. Upload a profile from a device with edit access, then tap Refresh profiles.</string>
     <string name="board_sharing_child_disconnect_setup">Disconnect child device</string>
     <string name="board_sharing_child_folder_connected">Child folder connected: %1$s</string>
     <string name="board_sharing_child_assign_profile_label">Choose a profile</string>
@@ -550,10 +562,10 @@
     <string name="child_board_family_required">An active Family Plus subscription is required to update the child’s board.</string>
 
     <!-- Microsoft OneDrive Folder Picker & Auth -->
-    <string name="onedrive_folder_setup_options">OneDrive account and folder setup</string>
+    <string name="onedrive_folder_setup_options">OneDrive account</string>
     <string name="onedrive_child_setup_options">Connect with a OneDrive link</string>
     <string name="google_drive_board_mobile_data">Allow Google Drive board uploads over mobile data</string>
-    <string name="google_drive_board_mobile_data_help">When turned on, Publish Board uploads directly to the Google Drive folder you authorize. When turned off, Publish Board uses the folder connected through Android.</string>
+    <string name="google_drive_board_mobile_data_help">Uses the Google Drive folder you authorize for direct uploads.</string>
     <string name="google_drive_board_selected_folder">Google Drive publishing folder: %1$s</string>
     <string name="google_drive_board_change_folder">Authorize or change Google Drive publishing folder</string>
     <string name="google_drive_board_authorization_required">Google Drive publishing is unavailable. Open folder setup and authorize the Google Drive folder again.</string>

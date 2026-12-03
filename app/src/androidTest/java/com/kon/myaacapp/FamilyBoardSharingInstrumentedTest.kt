@@ -17,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTouchInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.viewModelScope
@@ -460,18 +462,10 @@ class FamilyBoardSharingInstrumentedTest {
                     AdminSystemSettings(state, viewModel::onAction)
                 }
             }
-            val childDeviceLabel = hasText("Child device") or hasText("מכשיר הילד")
-            val manageSetupLabel = hasText("Manage setup") or hasText("ניהול הגדרה")
-            val refreshLabel = hasText("Refresh published boards") or
-                hasText("רענון לוחות שפורסמו")
+            val refreshLabel = hasText("Refresh profiles") or hasText("רענון פרופילים")
+            val profileLabel = hasText("Choose a profile") or hasText("בחירת פרופיל")
             composeRule.onNode(refreshLabel).assertDoesNotExist()
-            composeRule.onNode(childDeviceLabel).performScrollTo().performClick()
-            composeRule.waitUntil(5_000) {
-                composeRule.onAllNodes(manageSetupLabel).fetchSemanticsNodes().isNotEmpty()
-            }
-            // Refresh and disconnect stay tucked under Manage setup once configured
-            composeRule.onNode(refreshLabel).assertDoesNotExist()
-            composeRule.onNode(manageSetupLabel).performScrollTo().performClick()
+            composeRule.onNode(profileLabel).performScrollTo().performClick()
             composeRule.waitUntil(5_000) {
                 composeRule.onAllNodes(refreshLabel).fetchSemanticsNodes().isNotEmpty()
             }
@@ -493,8 +487,6 @@ class FamilyBoardSharingInstrumentedTest {
                 viewModel.state.value.availablePublishedBoardsInChildFolder
                     .any { it.profileId == newProfile.profileId }
             }
-            val setupLabel = hasText("Disconnect child device") or hasText("ניתוק מכשיר הילד")
-            composeRule.onNode(setupLabel).performScrollTo()
             composeRule.onNodeWithText(newProfile.profileName).performScrollTo().assertIsDisplayed()
             composeRule.onNodeWithText("Local Receiver Only").assertDoesNotExist()
             assertEquals("default", receiver.settingsRepository.childAssignedProfileIdFlow.first())
@@ -593,7 +585,10 @@ class FamilyBoardSharingInstrumentedTest {
                 // 1. Backups card is compact: no "Automatic backups" switch or "Save profiles now" button
                 composeRule.onNodeWithText("Automatic backups").assertDoesNotExist()
                 composeRule.onNodeWithText("Save profiles now").assertDoesNotExist()
+                composeRule.onNodeWithText("Restore version").assertDoesNotExist()
+                composeRule.onNodeWithText("Backup").performScrollTo().performClick()
                 composeRule.onNodeWithText("Restore version").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Backup").performScrollTo().performClick()
 
                 composeRule.onNodeWithText("Import one profile").assertDoesNotExist()
                 composeRule.onNodeWithText("Export one profile").assertDoesNotExist()
@@ -612,28 +607,26 @@ class FamilyBoardSharingInstrumentedTest {
                 // Manage caregivers is hidden when seat backend/identity are unavailable
                 composeRule.onNodeWithText("Manage caregivers").assertDoesNotExist()
 
-                // 2. Caregiver "Publish a board": shows "Connect folder" until configured
-                composeRule.onNodeWithText("Publish a board").performScrollTo().performClick()
-                composeRule.onNodeWithText("Publish board for child").assertDoesNotExist()
-                composeRule.onAllNodesWithText("Connect folder")[0].performScrollTo().assertIsDisplayed()
+                // 2. One folder entry is visible before any folder is configured.
+                composeRule.onNodeWithText("Upload profile").assertDoesNotExist()
+                composeRule.onNodeWithText("Define shared folder").performScrollTo().assertIsDisplayed()
 
                 caregiverVm.onAction(SystemSettingsAction.SharedFolderSelected(folder))
-                composeRule.waitUntil(5_000) { caregiverVm.state.value.isSharedFolderConfigured }
+                composeRule.waitUntil(5_000) { caregiverVm.state.value.canPublishToBoardFolder && !caregiverVm.state.value.isBusy }
 
+                composeRule.onNodeWithText("Choose a profile").performScrollTo().performClick()
                 composeRule.onNodeWithText("Ariel Shared").performScrollTo().performClick()
-                composeRule.onNodeWithText("Publish board for child").performScrollTo().performClick()
+                composeRule.onNodeWithText("Upload profile").performScrollTo().performClick()
                 composeRule.waitUntil(5_000) {
                     caregiverVm.state.value.publishedBoardsByProfile.containsKey("shared_ariel")
                 }
-                composeRule.onNode(hasText("revision 1", substring = true)).performScrollTo().assertIsDisplayed()
 
                 // 3. Switch to Child device UI: prompts to connect folder, then offers ONLY published board
                 showChildScreen.value = true
                 composeRule.waitForIdle()
 
                 composeRule.onNodeWithText("Restore version").assertDoesNotExist()
-                composeRule.onNodeWithText("Publish a board").assertDoesNotExist()
-                composeRule.onNodeWithText("Child device").assertDoesNotExist()
+                composeRule.onNodeWithText("Define shared folder").assertDoesNotExist()
                 assertTrue(child.boardSharingManager.onChildFolderSelected(folder).isFailure)
                 assertTrue(child.boardSharingManager.refreshAvailablePublishedBoardsInChildFolder().isFailure)
                 assertTrue(child.boardSharingManager.assignChildProfile("shared_ariel", "Ariel Shared").isFailure)
@@ -656,8 +649,7 @@ class FamilyBoardSharingInstrumentedTest {
 
                 child.entitlement.setFamilyEntitlementActive(true)
                 composeRule.waitUntil(5_000) { childVm.state.value.hasFamilyEntitlement }
-                composeRule.onNodeWithText("Child device").performScrollTo().performClick()
-                composeRule.onAllNodesWithText("Connect folder")[0].performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Define shared folder").performScrollTo().assertIsDisplayed()
 
                 childVm.onAction(SystemSettingsAction.ChildSharedFolderSelected(folder))
                 composeRule.waitUntil(5_000) {
@@ -667,16 +659,16 @@ class FamilyBoardSharingInstrumentedTest {
                 }
 
                 // Only published profile "Ariel Shared" is offered; local-only "Unpublished Local Sibling" is NOT
-                composeRule.onNodeWithText("Disconnect child device").performScrollTo()
+                composeRule.onNodeWithText("Choose a profile").performScrollTo().performClick()
                 composeRule.onNodeWithText("Unpublished Local Sibling").assertDoesNotExist()
-                composeRule.onNodeWithText("Ariel Shared").performScrollTo().performClick()
+                composeRule.onNodeWithText("Ariel Shared").performScrollTo()
+                    .performSemanticsAction(SemanticsActions.OnClick)
 
                 composeRule.waitUntil(5_000) {
                     childVm.state.value.childAssignedProfileId == "shared_ariel"
                 }
                 composeRule.onAllNodesWithText("Assigned profile: Ariel Shared")[0].performScrollTo().assertIsDisplayed()
-                composeRule.onNodeWithText("Manage setup").performScrollTo().assertIsDisplayed()
-                composeRule.onNodeWithText("Disconnect child device").assertDoesNotExist()
+                composeRule.onNodeWithText("Upload profile").assertDoesNotExist()
             } finally {
                 caregiverVm.viewModelScope.cancel()
                 childVm.viewModelScope.cancel()
@@ -935,7 +927,8 @@ class FamilyBoardSharingInstrumentedTest {
             writeRequired: Boolean,
         ): Result<String> = runCatching {
             readPerm = true
-            writePerm = writeRequired
+            // An additional read grant must preserve an existing write grant, like Android SAF.
+            writePerm = writePerm || writeRequired
             "FamilyBoards"
         }
 

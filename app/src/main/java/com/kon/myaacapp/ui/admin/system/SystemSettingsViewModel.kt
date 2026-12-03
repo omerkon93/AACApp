@@ -1,5 +1,6 @@
 package com.kon.myaacapp.ui.admin.system
 
+import android.net.Uri
 import android.app.Application
 import android.util.Log
 import androidx.core.net.toUri
@@ -284,13 +285,17 @@ class SystemSettingsViewModel(
                     profileName = profile.profileName,
                 )
             }
+            val caregiverSharing = sharingAndSeats.caregiverSharing
+            val childBoard = sharingAndSeats.childBoard
             val selectedPublishProfileId = status.operation.selectedPublishProfileId
-                ?.takeIf { id -> profileSummaries.any { it.profileId == id } }
+                ?.takeIf { id ->
+                    profileSummaries.any { it.profileId == id } ||
+                        caregiverSharing.availablePublishedBoardsInChildFolder.any { it.profileId == id }
+                }
+                ?: childBoard.assignedProfileId
                 ?: sharingAndSeats.activeProfile?.profileId
                 ?: profileSummaries.firstOrNull()?.profileId
 
-            val caregiverSharing = sharingAndSeats.caregiverSharing
-            val childBoard = sharingAndSeats.childBoard
             val seatState = sharingAndSeats.seatState
 
             SystemSettingsState(
@@ -853,15 +858,15 @@ class SystemSettingsViewModel(
             }
 
             is SystemSettingsAction.SharedFolderSelected -> {
-                viewModelScope.launch {
-                    sharedFolderBackupManager?.onFolderSelectedSuspend(action.treeUri)?.onSuccess {
-                        settingsRepository.updateGoogleDriveBoardUpload(allowMobileData = false)
-                    }
-                }
+                connectBoardFolder(action.treeUri)
             }
 
             SystemSettingsAction.ClearSharedFolderClicked -> {
                 sharedFolderBackupManager?.clearSelectedFolder()
+                viewModelScope.launch {
+                    boardSharingManager?.clearChildSetup()
+                    settingsRepository.updateGoogleDriveBoardUpload(allowMobileData = false)
+                }
             }
 
             SystemSettingsAction.ImportTherapistProfileClicked -> {
@@ -891,6 +896,8 @@ class SystemSettingsViewModel(
                 operationState.update {
                     it.copy(selectedPublishProfileId = action.profileId)
                 }
+                state.value.availablePublishedBoardsInChildFolder.firstOrNull { it.profileId == action.profileId }
+                    ?.let { onAction(SystemSettingsAction.AssignChildProfileSelected(it.profileId, it.profileName)) }
             }
 
             is SystemSettingsAction.ExportSelectedProfileClicked -> {
@@ -945,12 +952,24 @@ class SystemSettingsViewModel(
             }
 
             SystemSettingsAction.PublishSelectedBoardClicked -> {
-                val targetId = state.value.selectedPublishProfileId ?: return
+                val current = state.value
+                if (!current.canPublishToBoardFolder) return
+                val targetId = current.selectedPublishProfileId ?: return
+                if (current.availableProfiles.none { it.profileId == targetId }) return
                 viewModelScope.launch {
                     boardSharingManager?.publishBoard(targetId)
-                        ?.onSuccess {
+                        ?.onSuccess { publication ->
                             boardSharingManager.caregiverState.value.statusMessage?.let { msg ->
                                 emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
+                            }
+                            if (current.childSharedFolderUri != null && !current.isChildSharedFolderAccessRevoked) {
+                                val received = boardSharingManager.refreshAvailablePublishedBoardsInChildFolder().getOrNull()
+                                if (received?.any {
+                                        it.profileId == publication.profileId && it.revision == publication.revision
+                                    } == true
+                                ) {
+                                    boardSharingManager.assignChildProfile(publication.profileId, publication.profileName)
+                                }
                             }
                         }
                         ?.onFailure {
@@ -959,12 +978,6 @@ class SystemSettingsViewModel(
                             }
                         }
                 }
-            }
-
-            SystemSettingsAction.ConnectChildSharedFolderClicked -> {
-                if (boardSharingManager?.canUseChildUpdates != true) return
-                val intent = boardSharingManager.getChildReadOnlyFolderIntent()
-                emitEffect(SystemSettingsEffect.LaunchChildReadOnlyFolderPicker(intent))
             }
 
             is SystemSettingsAction.ChildSharedFolderSelected -> {
@@ -999,17 +1012,6 @@ class SystemSettingsViewModel(
                             emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
                         }
                     }
-                }
-            }
-
-            SystemSettingsAction.ClearChildSetupClicked -> {
-                viewModelScope.launch {
-                    boardSharingManager?.clearChildSetup()
-                        ?.onSuccess {
-                            boardSharingManager.caregiverState.value.statusMessage?.let { msg ->
-                                emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
-                            }
-                        }
                 }
             }
 
@@ -1871,28 +1873,32 @@ class SystemSettingsViewModel(
             shareId = selectedFolder.shareId,
         ).toUri(uriParser)
 
-        val target = current.target
         oneDriveBrowserState.update {
             it.copy(isVisible = false, errorMessage = null)
         }
 
-        if (target == OneDrivePickerTarget.CAREGIVER_READ_WRITE) {
-            viewModelScope.launch {
-                sharedFolderBackupManager?.onFolderSelectedSuspend(folderUri)
-                    ?.onSuccess {
-                        settingsRepository.updateGoogleDriveBoardUpload(allowMobileData = false)
-                        sharedFolderBackupManager.state.value.statusMessage?.let { msg ->
-                            emitEffect(SystemSettingsEffect.ShowStatusToast(msg))
-                        }
-                    }
-                    ?.onFailure {
-                        sharedFolderBackupManager.state.value.errorMessage?.let { err ->
-                            emitEffect(SystemSettingsEffect.ShowError(err))
-                        }
-                    }
+        connectBoardFolder(folderUri)
+    }
+
+    private fun connectBoardFolder(folderUri: Uri) {
+        val publishing = sharedFolderBackupManager ?: return
+        val sharing = boardSharingManager ?: return
+        viewModelScope.launch {
+            // Take a write grant first so the read-only setup can preserve it when available.
+            val publishResult = publishing.onFolderSelectedSuspend(folderUri)
+            val receiveResult = sharing.onChildFolderSelected(folderUri)
+            if (publishResult.isSuccess || receiveResult.isSuccess) {
+                settingsRepository.updateGoogleDriveBoardUpload(allowMobileData = false)
+                val message = if (publishResult.isFailure) {
+                    getLocalizedString(R.string.board_sharing_receive_only)
+                } else {
+                    publishing.state.value.statusMessage
+                }
+                message?.let { emitEffect(SystemSettingsEffect.ShowStatusToast(it)) }
+            } else {
+                val message = sharing.caregiverState.value.errorMessage ?: publishing.state.value.errorMessage
+                message?.let { emitEffect(SystemSettingsEffect.ShowError(it)) }
             }
-        } else {
-            onAction(SystemSettingsAction.ChildSharedFolderSelected(folderUri))
         }
     }
 

@@ -15,6 +15,7 @@ import android.provider.DocumentsProvider
 import com.kon.myaacapp.R
 import com.kon.myaacapp.app.AppContainer
 import com.kon.myaacapp.app.MyApplication
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -56,7 +57,18 @@ class OneDriveDocumentsProvider : DocumentsProvider() {
         context?.let { cursor.setNotificationUri(it.contentResolver, childrenUri(it, parentDocumentId)) }
         try {
             val folders = withFolder(session, parent) { graph, token, folder ->
-                graph.listSubfolders(token, folder)
+                val subfolders = graph.listSubfolders(token, folder)
+                val connected = session.connectedFolder?.takeIf { parent == session.root }
+                    ?: return@withFolder subfolders
+                val sharedFolder = try {
+                    graph.getFolderMetadata(token, connected).takeIf {
+                        it.driveId == connected.driveId && it.itemId == connected.itemId
+                    }
+                } catch (error: IOException) {
+                    if (error is OneDriveGraphHttpException && error.isUnauthorized) throw error
+                    null
+                }
+                (listOfNotNull(sharedFolder) + subfolders).distinctBy { it.driveId to it.itemId }
             }
             if (activeSession() === session) {
                 session.children(parent, folders).forEach { cursor.addFolder(it, session.writeRequired) }
@@ -130,7 +142,7 @@ class OneDriveDocumentsProvider : DocumentsProvider() {
         val parentId: String? = null,
     )
 
-    private class PickerSession(val writeRequired: Boolean) {
+    private class PickerSession(val writeRequired: Boolean, val connectedFolder: OneDriveFolderRef?) {
         val root = PickerFolder()
         val expiresAt = SystemClock.elapsedRealtime() + 30 * 60 * 1_000L
         private val folders = mutableMapOf(root.id to root)
@@ -174,11 +186,20 @@ class OneDriveDocumentsProvider : DocumentsProvider() {
         private fun activeSession(): PickerSession? =
             pickerSession?.takeIf { SystemClock.elapsedRealtime() < it.expiresAt }
 
-        fun beginFolderSelection(context: Context, writeRequired: Boolean) {
-            val auth = (context.applicationContext as? MyApplication)?.appContainer?.oneDriveAuthManager
+        suspend fun beginFolderSelection(context: Context, writeRequired: Boolean) {
+            val container = (context.applicationContext as? MyApplication)?.appContainer
+            val auth = container?.oneDriveAuthManager
             pickerSession = if (auth?.state?.value?.isConfigured == true &&
-                auth.hasStoredSession(writeRequired)
-            ) PickerSession(writeRequired) else null
+                auth.hasStoredSession(writeRequired = false)
+            ) {
+                val settings = container.settingsRepository
+                val connectedFolder = if (!settings.childSharedFolderAccessRevokedFlow.first()) {
+                    settings.childSharedFolderUriFlow.first()?.let(OneDriveFolderRef::fromUriString)
+                } else {
+                    null
+                }
+                PickerSession(writeRequired && auth.hasStoredSession(writeRequired = true), connectedFolder)
+            } else null
             notifyRootsChanged(context)
         }
 

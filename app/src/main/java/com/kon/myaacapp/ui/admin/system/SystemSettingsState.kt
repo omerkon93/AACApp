@@ -8,6 +8,7 @@ import com.kon.myaacapp.domain.entitlement.FamilySeatStatus
 import com.kon.myaacapp.domain.service.Gender
 import com.kon.myaacapp.service.backup.PublishedBoardSummary
 import com.kon.myaacapp.service.backup.onedrive.OneDriveBrowseTab
+import com.kon.myaacapp.service.backup.onedrive.OneDriveFolderRef
 import com.kon.myaacapp.service.backup.onedrive.OneDriveFolderItem
 import com.kon.myaacapp.service.backup.onedrive.OneDrivePickerTarget
 
@@ -166,6 +167,23 @@ data class SystemSettingsState(
 ) {
     val canUseSharedFolder: Boolean
         get() = hasFamilyEntitlement
+
+    val canPublishToBoardFolder: Boolean
+        get() {
+            if (!canUseSharedFolder) return false
+            val receivingFolder = childSharedFolderUri
+            if (allowGoogleDriveBoardMobileData) {
+                return googleDriveBoardFolderName != null && (receivingFolder == null ||
+                    (receivingFolder.startsWith("content://com.google.android.apps.docs.storage/") &&
+                        googleDriveBoardFolderName == childSharedFolderDisplayName))
+            }
+            val publishingFolder = sharedFolderUri ?: return false
+            if (!isSharedFolderConfigured || isSharedFolderAccessRevoked) return false
+            if (receivingFolder == null || receivingFolder == publishingFolder) return true
+            val readRef = OneDriveFolderRef.fromUriString(receivingFolder) ?: return false
+            val writeRef = OneDriveFolderRef.fromUriString(publishingFolder) ?: return false
+            return readRef.driveId == writeRef.driveId && readRef.itemId == writeRef.itemId
+        }
 
     val isLanguageOperationRunning: Boolean
         get() =

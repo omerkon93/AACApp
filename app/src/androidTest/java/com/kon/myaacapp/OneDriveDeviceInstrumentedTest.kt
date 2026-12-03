@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
@@ -360,33 +362,38 @@ class OneDriveDeviceInstrumentedTest {
                 }
 
                 // A. Unconfigured Entra Client ID shows setup guidance from the OneDrive folder dialog.
-                composeRule.onNodeWithText("Publish a board").performScrollTo().performClick()
-                composeRule.onAllNodesWithText("Connect folder")[0].performScrollTo().assertIsDisplayed()
-                composeRule.onNodeWithText("Set up a profile folder").performScrollTo().performClick()
-                composeRule.onNodeWithText("OneDrive account and folder setup").performScrollTo().performClick()
+                composeRule.onNodeWithText("Choose folder").assertDoesNotExist()
+                composeRule.onNodeWithText("Define shared folder").performScrollTo().performClick()
+                composeRule.onNodeWithText("Choose folder").assertIsDisplayed()
+                composeRule.onNodeWithText("View sharing tutorial").assertDoesNotExist()
+                composeRule.onNodeWithText("Allow Google Drive board uploads over mobile data").assertDoesNotExist()
+                composeRule.onNodeWithText("OneDrive account").assertDoesNotExist()
+                composeRule.onNodeWithText("Guides").performScrollTo().performClick()
+                composeRule.onNodeWithText("Folder setup guides").assertIsDisplayed()
+                composeRule.onNodeWithText("View sharing tutorial").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("Close").performClick()
+                composeRule.onNodeWithText("More options").performScrollTo().performClick()
+                composeRule.onNodeWithText("Allow Google Drive board uploads over mobile data").performScrollTo().assertIsDisplayed()
+                composeRule.onNodeWithText("OneDrive account").performScrollTo().performClick()
                 composeRule.onNodeWithTag("onedrive_folder_picker_dialog").assertIsDisplayed()
                 composeRule.onNode(
                     hasText("Microsoft Entra Client ID", substring = true),
                 ).assertIsDisplayed()
                 composeRule.onNodeWithText("Cancel").performClick()
 
-                // B. Switch to configured Caregiver VM: verify existing "Connect folder" still emits LaunchSharedFolderPicker!
+                // B. The same folder setup opens the Android folder picker.
                 mode.value = "caregiver"
                 composeRule.waitForIdle()
-                composeRule.onNodeWithText("Publish a board").performScrollTo().performClick()
-                composeRule.onAllNodes(
-                    hasText("Connect folder") and
-                        hasClickAction() and
-                        !hasText("Publish a board") and
-                        !hasText("Child device"),
-                )[0].performScrollTo().performClick()
+                composeRule.onNodeWithText("Define shared folder").performScrollTo().performClick()
+                composeRule.onNodeWithText("Choose folder").performClick()
+                composeRule.onNodeWithText("Browse folders").performClick()
                 composeRule.waitUntil(3_000) {
                     emittedEffects.any { it is SystemSettingsEffect.LaunchSharedFolderPicker }
                 }
 
                 // C. Open OneDrive picker on Caregiver -> select "M55 Shared Boards" -> "Use this folder" -> Publish!
-                composeRule.onNodeWithText("Set up a profile folder").performScrollTo().performClick()
-                composeRule.onNodeWithText("OneDrive account and folder setup").performScrollTo().performClick()
+                composeRule.onNodeWithText("More options").performScrollTo().performClick()
+                composeRule.onNodeWithText("OneDrive account").performScrollTo().performClick()
                 composeRule.onNodeWithTag("onedrive_folder_picker_dialog").assertIsDisplayed()
                 composeRule.waitUntil(5_000) {
                     caregiverVm.state.value.oneDrivePicker.folders.any { it.name == "M55 Shared Boards" }
@@ -398,14 +405,27 @@ class OneDriveDeviceInstrumentedTest {
                 composeRule.onNodeWithText("Use this folder").assertIsEnabled().performClick()
 
                 composeRule.waitUntil(5_000) {
-                    caregiverVm.state.value.isSharedFolderConfigured &&
-                        caregiverVm.state.value.sharedFolderDisplayName == "M55 Shared Boards"
+                    caregiverVm.state.value.canPublishToBoardFolder &&
+                        !caregiverVm.state.value.isBusy &&
+                        caregiverVm.state.value.childSharedFolderDisplayName == "M55 Shared Boards"
                 }
 
-                composeRule.onNodeWithText("Ariel M55").performScrollTo().performClick()
-                composeRule.onNodeWithText("Publish board for child").performScrollTo().performClick()
-                composeRule.waitUntil(5_000) {
-                    caregiverVm.state.value.publishedBoardsByProfile.containsKey("ariel_m55")
+                composeRule.onNodeWithText("Upload profile").assertDoesNotExist()
+                composeRule.onNodeWithText("Choose a profile").performScrollTo().performClick()
+                composeRule.onNodeWithText("Ariel M55").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+                composeRule.onNodeWithText("Upload profile").performScrollTo().assertIsEnabled()
+                    .performSemanticsAction(SemanticsActions.OnClick)
+                try {
+                    composeRule.waitUntil(5_000) {
+                        caregiverVm.state.value.publishedBoardsByProfile.containsKey("ariel_m55")
+                    }
+                } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+                    val boardState = caregiverVm.state.value
+                    throw AssertionError(
+                        "Upload failed for ${boardState.selectedPublishProfileId}: " +
+                            (boardState.boardSharingErrorMessage ?: boardState.sharedFolderErrorMessage),
+                        timeout,
+                    )
                 }
 
                 // Verify persistence across simulated app restart using hardware AndroidKeystoreOneDriveSessionStore
@@ -432,8 +452,10 @@ class OneDriveDeviceInstrumentedTest {
                 // D. Connect the child with a copied OneDrive folder link and apply the update.
                 mode.value = "child"
                 composeRule.waitForIdle()
-                composeRule.onNodeWithText("Child device").performScrollTo().performClick()
-                composeRule.onNodeWithText("Connect with a OneDrive link").performScrollTo().performClick()
+                composeRule.onNodeWithText("Define shared folder").performScrollTo().performClick()
+                composeRule.onNodeWithText("Choose folder").performClick()
+                composeRule.onNodeWithText("Browse folders").assertIsDisplayed()
+                composeRule.onNodeWithText("Connect with a OneDrive link").assertIsDisplayed().performClick()
                 composeRule.onNodeWithText("OneDrive shared folder link").assertIsDisplayed()
                 val clipboard = application.getSystemService(ClipboardManager::class.java)
                 val previousClip = composeRule.runOnIdle {
@@ -457,7 +479,9 @@ class OneDriveDeviceInstrumentedTest {
                 composeRule.waitUntil(5_000) {
                     childVm.state.value.availablePublishedBoardsInChildFolder.any { it.profileId == "ariel_m55" }
                 }
-                composeRule.onNodeWithText("Ariel M55").performScrollTo().performClick()
+                composeRule.onNodeWithText("Choose a profile").performScrollTo().performClick()
+                composeRule.onNodeWithText("Upload profile").assertDoesNotExist()
+                composeRule.onNodeWithText("Ariel M55").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
                 composeRule.waitUntil(5_000) {
                     childVm.state.value.childAssignedProfileId == "ariel_m55"
                 }

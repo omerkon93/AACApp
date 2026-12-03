@@ -336,7 +336,7 @@
     <string name="active_sessions_info_desc">מספר הימים שבהם תועד שימוש באפליקציה.</string>
 
     <!-- Automatic Backups & Recovery -->
-    <string name="profile_backups_title">גיבויים</string>
+    <string name="profile_backups_title">גיבוי</string>
     <string name="backups_last_saved">גיבוי אחרון: %1$s</string>
     <string name="backups_none_yet">עדיין אין גיבויים</string>
     <string name="backups_restore_button">שחזור גרסה</string>
@@ -387,16 +387,16 @@
     <string name="shared_folder_tutorial_editor">פתח את תפריט ההרשאות ובחר עורך.</string>
     <string name="shared_folder_tutorial_send">לחץ על שליחה כדי לשתף את התיקייה.</string>
     <string name="profile_folder_guide_title">מדריך לבחירת תיקיית פרופילים</string>
-    <string name="profile_folder_guide_open_settings">בהגדרות המערכת, תחת ״שיתוף לוחות״ פתחו את ״פרסום לוח״ ולחצו על ״חיבור תיקייה״ (או ״הגדרת תיקיית פרופילים״).</string>
-    <string name="profile_folder_guide_open_picker">לחצו על ״בחר תיקיית פרופילים״ כדי לפתוח את חלון בחירת התיקיות.</string>
+    <string name="profile_folder_guide_open_settings">בהגדרות המערכת, פתחו ״שיתוף לוחות״ ואז ״הגדרת תיקייה משותפת״.</string>
+    <string name="profile_folder_guide_open_picker">לחצו על ״בחירת תיקייה״ ואז על ״עיון בתיקיות״.</string>
     <string name="profile_folder_guide_open_locations">לחצו על שלושת הקווים למעלה כדי לבדוק איפה אתם שומרים את הפרופילים.</string>
     <string name="profile_folder_guide_select_drive">ברשימה שנפתחת, בחרו Drive עם חשבון Google הרצוי. לאחר מכן עברו למקום שבו תרצו לשמור את הפרופילים.</string>
     <string name="profile_folder_guide_create_folder">לחצו על סמל התיקייה עם הפלוס כדי ליצור תיקייה. אם כבר יש תיקיית פרופילים, פתחו אותה ודלגו לשלב 7.</string>
     <string name="profile_folder_guide_name_folder">הקלידו שם לתיקייה, למשל ״תיקיית פרופילים״, ולחצו על OK.</string>
     <string name="profile_folder_guide_use_folder">כשאתם בתוך התיקייה הרצויה, לחצו על ״שימוש בתיקייה זו״ (USE THIS FOLDER).</string>
     <string name="profile_folder_guide_allow">לחצו על ״אישור״ (ALLOW) כדי לתת ל־MyAACApp גישה לתיקייה שבחרתם.</string>
-    <string name="profile_folder_guide_connected">זהו! כעת ניתן לבחור פרופיל וללחוץ על ״פרסם לוח לילד״ תחת ״פרסום לוח״.</string>
-    <string name="profile_sharing_guide_open">בהגדרות תיקיית הפרופילים, לחצו על ״שתף תיקיית פרופילים ב־Drive״.</string>
+    <string name="profile_folder_guide_connected">במסך ״שיתוף לוחות״, בחרו פרופיל ולחצו על ״העלאת פרופיל״.</string>
+    <string name="profile_sharing_guide_open">במסך ״הגדרת תיקייה משותפת״, לחצו על ״שתף תיקיית פרופילים ב־Drive״.</string>
     <string name="profile_sharing_guide_enter_email">הקלידו את כתובת האימייל של חשבון Google במכשיר השני ולחצו על ״המשך ב־Drive״. האפליקציה פותחת את Drive ומעתיקה את הכתובת.</string>
     <string name="profile_sharing_guide_find_folder">ב־Drive, מצאו את התיקייה שחיברתם ל־MyAACApp. בדוגמה השם שלה הוא ״תיקיית פרופילים״.</string>
     <string name="profile_sharing_guide_open_menu">לחצו על שלוש הנקודות שליד שם התיקייה.</string>
@@ -407,8 +407,8 @@
     <string name="profile_sharing_guide_manage_access">כדי לבדוק מי קיבל גישה, פתחו שוב את תפריט שלוש הנקודות של התיקייה ולחצו על ״ניהול גישה״ (Manage access).</string>
     <string name="profile_sharing_guide_verify_access">ודאו שהחשבון של המכשיר השני מופיע עם הרשאת ״עורך״ (Editor). במכשיר השני, פתחו את ״מדריך לחיבור לתיקייה משותפת״ בהגדרות תיקיית הפרופילים.</string>
     <string name="profile_connection_guide_title">מדריך לחיבור לתיקייה משותפת</string>
-    <string name="profile_connection_guide_open_settings">במכשיר הילד (או המטפל השני), פתחו את הגדרות המערכת תחת ״שיתוף לוחות״ ולחצו על ״חיבור תיקייה״.</string>
-    <string name="profile_connection_guide_open_picker">לחצו על ״בחר תיקיית פרופילים״ כדי לפתוח את חלון בחירת התיקיות.</string>
+    <string name="profile_connection_guide_open_settings">במכשיר הילד, פתחו ״שיתוף לוחות״ ואז ״הגדרת תיקייה משותפת״.</string>
+    <string name="profile_connection_guide_open_picker">לחצו על ״בחירת תיקייה״ ואז ״עיון בתיקיות״ עבור Google Drive. בחיבור ראשון לתיקייה ב־OneDrive, בחרו ״חיבור באמצעות קישור OneDrive״.</string>
     <string name="profile_connection_guide_shared_with_me">פתחו את Drive בחשבון שאיתו שותפה התיקייה, ולחצו על ״שותף איתי״ (Shared with me). כדי להגיע ל־Drive, לחצו על שלושת הקווים למעלה ובחרו את החשבון.</string>
     <string name="profile_connection_guide_open_folder">לחצו על תיקיית הפרופילים ששותפה איתכם. הכפתור ״שימוש בתיקייה זו״ יופעל כשתיכנסו לתיקייה עצמה.</string>
     <string name="profile_connection_guide_use_folder">ודאו ששם התיקייה הרצויה מופיע למעלה, ולחצו על ״שימוש בתיקייה זו״ (USE THIS FOLDER).</string>
@@ -419,8 +419,8 @@
     <string name="profile_troubleshooting_guide_permissions">במכשיר הראשון, פתחו ב־Drive את תפריט התיקייה ובחרו ״ניהול גישה״ (Manage access). ודאו שלחשבון של המכשיר השני יש הרשאת ״עורך״ (Editor). לאחר תיקון ההרשאה, פתחו שוב את חלון בחירת התיקיות במכשיר השני.</string>
     <string name="profile_troubleshooting_guide_open_folder">אם מופיעה ההודעה Can’t use this folder כשאתם ב־Drive או ב״שותף איתי״, פתחו את תיקיית הפרופילים עצמה כדי להפעיל את כפתור הבחירה.</string>
     <string name="profile_transfer_guide_title">מדריך לפרסום ועדכון לוח משותף</string>
-    <string name="profile_transfer_guide_save">במכשיר המטפל, תחת ״שיתוף לוחות״ פתחו את ״פרסום לוח״, בחרו פרופיל ולחצו על ״פרסם לוח לילד״.</string>
-    <string name="profile_transfer_guide_check_save">המתינו לסיום הפרסום ובדקו שמופיע מועד הפרסום האחרון והמהדורה המעודכנת.</string>
+    <string name="profile_transfer_guide_save">במכשיר המטפל, פתחו ״שיתוף לוחות״, בחרו פרופיל ולחצו על ״העלאת פרופיל״.</string>
+    <string name="profile_transfer_guide_check_save">המתינו להודעה שההעלאה הסתיימה.</string>
     <string name="profile_transfer_guide_load">במכשיר הילד, ודאו שהתיקייה המשותפת מחוברת ושנבחר הפרופיל שפורסם. בלוח התקשורת לחצו על גלגל השיניים לבדיקת עדכונים.</string>
     <string name="profile_transfer_guide_confirm">כאשר מופיע הכפתור ״קבל את הלוח העדכני״, לחצו עליו כדי לעדכן את הפרופיל המשויך מבלי לשנות פרופילים אחרים או הגדרות מכשיר.</string>
     <string name="shared_folder_share_title">שתף תיקיית פרופילים ב־Drive</string>
@@ -433,7 +433,11 @@
     <string name="shared_folder_share_drive_unavailable">לא ניתן לפתוח את Google Drive. פתח את אפליקציית האחסון ושתף בה את תיקיית הפרופילים.</string>
     <string name="shared_folder_setup_manage">הגדרות תיקיית הפרופילים</string>
     <string name="shared_folder_choose">בחר תיקיית פרופילים</string>
-    <string name="shared_folder_setup_instructions">כדי לשתף לוחות בין מכשיר המטפל למכשיר הילד, התקינו את Google Drive והתחברו בכל מכשיר. פתחו את התפריט בחלון בחירת התיקייה, בחרו ב־Drive, פתחו תיקייה או צרו חדשה ולחצו על ״שימוש בתיקייה זו״.\n\nמשתמשים בחשבונות Google שונים? שתפו את התיקייה עם המטפל השני בהרשאת עריכה (או הרשאת צפייה למכשיר הילד), ובמכשיר השני פתחו אותה תחת ״שותף איתי״ (Shared with me).\n\nאפשר להשתמש גם בשירות אחסון אחר שמופיע בחלון הבחירה. להעברת קבצים ידנית, פתחו ״גיבויים״ ← ״אפשרויות נוספות״.</string>
+    <string name="shared_folder_setup_hint">בחרו את התיקייה שבה המכשיר משתמש לשיתוף לוחות.</string>
+    <string name="shared_folder_current_publishing">פרסום לוחות לתיקייה %1$s</string>
+    <string name="shared_folder_more_options">אפשרויות נוספות</string>
+    <string name="shared_folder_guides_title">מדריכים להגדרת תיקייה</string>
+    <string name="shared_folder_setup_instructions">ב־Google Drive, בחרו תיקייה או צרו תיקייה חדשה ושתפו אותה עם החשבון של הילד בהרשאת צפייה. במכשיר הילד, בחרו את אותה התיקייה דרך ״שותף איתי״ בחלון הבחירה של Drive.\n\nב־OneDrive, התחברו דרך ״אפשרויות נוספות״ ואז ״חשבון OneDrive״. שתפו את התיקייה בהרשאת צפייה. במכשיר הילד, בחרו ״בחירת תיקייה״ ואז ״חיבור באמצעות קישור OneDrive״.\n\nלאחר בחירת פרופיל, לחצו על גלגל השיניים בלוח לבדיקת עדכונים.</string>
     <string name="shared_folder_setup_verified">התיקייה חוברה: %1$s</string>
     <string name="shared_folder_setup_ready">תיקיית הפרופילים מוכנה: %1$s</string>
     <string name="shared_folder_setup_checking">בודק גישה לתיקייה…</string>
@@ -453,6 +457,12 @@
 
     <!-- Family Plus Board Sharing & Caregiver/Child Roles -->
     <string name="board_sharing_section_title">שיתוף לוחות</string>
+    <string name="board_sharing_define_folder">הגדרת תיקייה משותפת</string>
+    <string name="board_sharing_choose_folder">בחירת תיקייה</string>
+    <string name="board_sharing_folder_name">תיקייה משותפת: %1$s</string>
+    <string name="board_sharing_receive_only">אפשר לקבל לוחות מתיקייה זו. להעלאה נדרשת הרשאת עריכה.</string>
+    <string name="board_sharing_upload_profile">העלאת פרופיל</string>
+    <string name="board_sharing_refresh_profiles">רענון פרופילים</string>
     <string name="board_sharing_family_required">נדרש מנוי Family Plus פעיל כדי לפרסם לוחות משותפים.</string>
     <string name="board_sharing_caregiver_only">פעולה זו זמינה במצב מטפל בלבד.</string>
 
@@ -476,11 +486,13 @@
 
     <!-- Child Device Setup & Scoped Update -->
     <string name="board_sharing_child_setup_heading">מכשיר הילד</string>
-    <string name="board_sharing_child_setup_desc">חברו את התיקייה המשותפת לקריאה בלבד ובחרו פרופיל. לחיצה על גלגל השיניים בודקת עדכונים. לחיצה ארוכה פותחת את הגדרות המטפל.</string>
+    <string name="board_sharing_child_setup_desc">בלוח, לחצו על גלגל השיניים לבדיקת עדכונים. לחצו לחיצה ארוכה לפתיחת הגדרות המטפל.</string>
     <string name="board_sharing_child_connect_prompt">חברו את התיקייה המשותפת כדי לבחור לוח שפורסם עבור מכשיר הילד.</string>
     <string name="board_sharing_child_connect_folder">חיבור תיקייה</string>
+    <string name="board_sharing_child_browse_folders">עיון בתיקיות</string>
+    <string name="board_sharing_child_onedrive_shared_hint">בחיבור הראשון לתיקייה משותפת ב־OneDrive, השתמשו בקישור שלה.</string>
     <string name="board_sharing_child_manage_setup">ניהול הגדרה</string>
-    <string name="board_sharing_child_no_published_boards">עדיין לא נמצאו לוחות שפורסמו בתיקייה זו. פרסמו לוח ממכשיר המטפל ולחצו על ״רענון לוחות שפורסמו״.</string>
+    <string name="board_sharing_child_no_published_boards">עדיין אין פרופילים שפורסמו. העלו פרופיל ממכשיר בעל הרשאת עריכה ואז לחצו על ״רענון פרופילים״.</string>
     <string name="board_sharing_child_disconnect_setup">ניתוק מכשיר הילד</string>
     <string name="board_sharing_child_folder_connected">תיקיית הילד מחוברת: %1$s</string>
     <string name="board_sharing_child_assign_profile_label">בחירת פרופיל</string>
@@ -550,10 +562,10 @@
     <string name="child_board_family_required">נדרש מנוי Family Plus פעיל כדי לעדכן את הלוח במכשיר הילד.</string>
 
     <!-- Microsoft OneDrive Folder Picker & Auth -->
-    <string name="onedrive_folder_setup_options">חשבון OneDrive והגדרת תיקיות</string>
+    <string name="onedrive_folder_setup_options">חשבון OneDrive</string>
     <string name="onedrive_child_setup_options">חיבור באמצעות קישור OneDrive</string>
     <string name="google_drive_board_mobile_data">העלאת לוחות ל־Google Drive דרך נתונים סלולריים</string>
-    <string name="google_drive_board_mobile_data_help">כשהאפשרות פעילה, פרסום הלוח מתבצע ישירות לתיקיית Google Drive שאישרתם. כשהאפשרות כבויה, פרסום הלוח מתבצע לתיקייה שחוברה דרך Android.</string>
+    <string name="google_drive_board_mobile_data_help">העלאה ישירה לתיקיית Google Drive שאישרתם.</string>
     <string name="google_drive_board_selected_folder">תיקיית הפרסום ב־Google Drive: %1$s</string>
     <string name="google_drive_board_change_folder">אישור או שינוי תיקיית הפרסום ב־Google Drive</string>
     <string name="google_drive_board_authorization_required">לא ניתן לפרסם ל־Google Drive. פתחו את הגדרות התיקייה ואשרו שוב את הגישה לתיקייה.</string>

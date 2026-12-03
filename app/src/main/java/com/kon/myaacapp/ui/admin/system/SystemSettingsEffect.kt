@@ -57,10 +57,6 @@ sealed interface SystemSettingsEffect {
         val profileId: String,
     ) : SystemSettingsEffect
 
-    data class LaunchChildReadOnlyFolderPicker(
-        val intent: android.content.Intent,
-    ) : SystemSettingsEffect
-
     data class LaunchCaregiverAccountSignIn(
         val intent: android.content.Intent,
     ) : SystemSettingsEffect

@@ -148,18 +148,6 @@ fun SystemSettingsRoute(
             }
         }
 
-    val childReadOnlyFolderPickerLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.StartActivityForResult(),
-        ) { result ->
-            val treeUri = finishNativeFolderSelection(result.data?.data)
-            if (treeUri != null) {
-                systemSettingsViewModel.onAction(
-                    SystemSettingsAction.ChildSharedFolderSelected(treeUri),
-                )
-            }
-        }
-
     val caregiverAccountSignInLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.StartActivityForResult(),
@@ -336,13 +324,6 @@ fun SystemSettingsRoute(
                 is SystemSettingsEffect.OpenSingleProfileExportPicker -> {
                     pendingExportProfileId = effect.profileId
                     singleProfileExportLauncher.launch(effect.suggestedFileName)
-                }
-
-                is SystemSettingsEffect.LaunchChildReadOnlyFolderPicker -> {
-                    withContext(Dispatchers.IO) {
-                        OneDriveDocumentsProvider.beginFolderSelection(context, writeRequired = false)
-                    }
-                    childReadOnlyFolderPickerLauncher.launch(effect.intent)
                 }
 
                 is SystemSettingsEffect.LaunchCaregiverAccountSignIn -> {
