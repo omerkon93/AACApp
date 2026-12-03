@@ -945,7 +945,7 @@ class ProfileLimitsInstrumentedTest {
         runBlocking {
             assertTrue(stack.coordinator.initialize())
             stack.settingsRepository.updateInterfaceLanguageCode("en")
-            stack.settingsRepository.updateTilesUseTts(true)
+            stack.settingsRepository.updateTilesUseTts(false)
             stack.settingsRepository.updateSpeakOnTilePress(true)
 
             val mayaRes = stack.profileRepository.createProfile(

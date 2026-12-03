@@ -52,17 +52,30 @@ class TilePlaybackResolverAndPlayerTest {
     }
 
     @Test
-    fun `custom recording takes precedence over tts when tilesUseTts is enabled`() {
-        val decision = TilePlaybackResolver.resolve(
-            ttsText = "שלום",
-            audioUri = "/data/user/0/app/files/audio_tiles/he/custom.wav",
-            isCustomAudio = true,
-            tilesUseTts = true,
-            canPlayAudio = { true },
-        )
+    fun `custom recordings respect tilesUseTts for tile and sentence playback`() = runTest {
+        val audioUri = "/data/user/0/app/files/audio_tiles/he/custom.wav"
+        val fakeAudio = FakeAudioClipPlayer(playablePaths = setOf(audioUri))
+        val fakeTts = FakeSpeechSynthesizer()
+        val player = TileSpeechPlayer(fakeAudio, fakeTts)
 
-        assertTrue(decision is TilePlaybackDecision.PlayAudio)
-        assertEquals("/data/user/0/app/files/audio_tiles/he/custom.wav", (decision as TilePlaybackDecision.PlayAudio).audioUri)
+        assertEquals(
+            TilePlaybackPath.TTS,
+            player.speakTile(ttsText = "שלום", audioUri = audioUri, isCustomAudio = true, tilesUseTts = true),
+        )
+        assertEquals(
+            TilePlaybackPath.TTS,
+            player.speakTileSuspend(ttsText = "שלום", audioUri = audioUri, isCustomAudio = true, tilesUseTts = true),
+        )
+        assertTrue(fakeAudio.playedPaths.isEmpty())
+        assertEquals(listOf("שלום", "שלום"), fakeTts.spokenTexts)
+        assertFalse(player.lastPlaybackEvent.value!!.usedFallback)
+
+        assertEquals(
+            TilePlaybackPath.AUDIO_RECORDING,
+            player.speakTile(ttsText = "שלום", audioUri = audioUri, isCustomAudio = true, tilesUseTts = false),
+        )
+        assertEquals(listOf(audioUri), fakeAudio.playedPaths)
+        assertEquals(listOf("שלום", "שלום"), fakeTts.spokenTexts)
     }
 
     @Test
@@ -70,7 +83,6 @@ class TilePlaybackResolverAndPlayerTest {
         val decision = TilePlaybackResolver.resolve(
             ttsText = "עצור",
             audioUri = "audio_tiles/he/audio_stop.wav",
-            isCustomAudio = false,
             tilesUseTts = true,
             canPlayAudio = { true },
         )
@@ -83,7 +95,6 @@ class TilePlaybackResolverAndPlayerTest {
         val decision = TilePlaybackResolver.resolve(
             ttsText = "עצור",
             audioUri = "audio_tiles/he/audio_stop.wav",
-            isCustomAudio = false,
             tilesUseTts = false,
             canPlayAudio = { true },
         )
@@ -103,7 +114,7 @@ class TilePlaybackResolverAndPlayerTest {
             ttsText = "מים",
             audioUri = "/missing/audio.wav",
             isCustomAudio = true,
-            tilesUseTts = true,
+            tilesUseTts = false,
         )
 
         assertEquals(TilePlaybackPath.TTS, path)
@@ -129,7 +140,7 @@ class TilePlaybackResolverAndPlayerTest {
             ttsText = "תפוח",
             audioUri = "/corrupt/audio.wav",
             isCustomAudio = true,
-            tilesUseTts = true,
+            tilesUseTts = false,
         )
 
         assertEquals(listOf("/corrupt/audio.wav"), fakeAudio.playedPaths)
@@ -153,7 +164,7 @@ class TilePlaybackResolverAndPlayerTest {
             ttsText = "לחם",
             audioUri = "/corrupt/audio.wav",
             isCustomAudio = true,
-            tilesUseTts = true,
+            tilesUseTts = false,
         )
 
         assertEquals(TilePlaybackPath.TTS, path)

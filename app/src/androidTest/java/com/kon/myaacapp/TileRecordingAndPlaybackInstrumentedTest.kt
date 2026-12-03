@@ -109,7 +109,7 @@ class TileRecordingAndPlaybackInstrumentedTest {
     }
 
     @Test
-    fun customAndEditedStarterRecordingsPlayWhenTilesUseTtsIsEnabledAcrossRestartAndBackupRestore() =
+    fun tilesUseTtsAndRecordingsArePreservedAcrossRestartAndBackupRestore() =
         runBlocking {
             val sourceStack = createStack("user_a")
             val customTileWavBytes = createPlayableWavBytes(frequencyHz = 440.0, durationMs = 200)
@@ -233,6 +233,7 @@ class TileRecordingAndPlaybackInstrumentedTest {
 
             verifyBoardPlaybackPaths(
                 stack = restartedStack,
+                tilesUseTts = true,
                 expectedCustomBytes = customTileWavBytes,
                 expectedEditedStarterBytes = editedStarterWavBytes,
             )
@@ -258,6 +259,15 @@ class TileRecordingAndPlaybackInstrumentedTest {
 
             verifyBoardPlaybackPaths(
                 stack = destStack,
+                tilesUseTts = true,
+                expectedCustomBytes = customTileWavBytes,
+                expectedEditedStarterBytes = editedStarterWavBytes,
+            )
+
+            destStack.settingsRepository.updateTilesUseTts(false)
+            verifyBoardPlaybackPaths(
+                stack = destStack,
+                tilesUseTts = false,
                 expectedCustomBytes = customTileWavBytes,
                 expectedEditedStarterBytes = editedStarterWavBytes,
             )
@@ -312,7 +322,7 @@ class TileRecordingAndPlaybackInstrumentedTest {
 
         stack.settingsRepository.updateActiveProfileId("default")
         stack.settingsRepository.updateLanguageCode("he")
-        stack.settingsRepository.updateTilesUseTts(true)
+        stack.settingsRepository.updateTilesUseTts(false)
         stack.settingsRepository.updateSpeakOnTilePress(true)
         stack.profileRepository.reload()
         stack.aacRepository.reload()
@@ -381,7 +391,7 @@ class TileRecordingAndPlaybackInstrumentedTest {
     }
 
     @Test
-    fun legacyArchiveWithoutIsCustomAudioResolvesCustomVsBundledPrecedence() = runBlocking {
+    fun legacyArchiveWithoutIsCustomAudioRestoresRecordingTypesAndHonorsTtsSetting() = runBlocking {
         val destStack = createStack("legacy_audio_dest")
         val legacyZip = File(archiveDir, "legacy_audio_backup.zip")
 
@@ -490,13 +500,13 @@ class TileRecordingAndPlaybackInstrumentedTest {
 
         vm.onAction(CommunicationAction.TileClicked(customStarter))
         assertEquals(
-            TilePlaybackPath.AUDIO_RECORDING,
+            TilePlaybackPath.TTS,
             vm.lastPlaybackEvent.filterNotNull().first { it.tileId == "starter_edited_custom_voice" }.path,
         )
 
         vm.onAction(CommunicationAction.TileClicked(userCreated))
         assertEquals(
-            TilePlaybackPath.AUDIO_RECORDING,
+            TilePlaybackPath.TTS,
             vm.lastPlaybackEvent.filterNotNull().first { it.tileId == "user_created_tile" }.path,
         )
     }
@@ -608,6 +618,7 @@ class TileRecordingAndPlaybackInstrumentedTest {
 
     private suspend fun verifyBoardPlaybackPaths(
         stack: IsolatedStack,
+        tilesUseTts: Boolean,
         expectedCustomBytes: ByteArray,
         expectedEditedStarterBytes: ByteArray,
     ) {
@@ -645,21 +656,23 @@ class TileRecordingAndPlaybackInstrumentedTest {
             audioService = AudioRecordingService(stack.context),
         )
 
+        val recordedTilePath = if (tilesUseTts) TilePlaybackPath.TTS else TilePlaybackPath.AUDIO_RECORDING
+
         vm.onAction(CommunicationAction.TileClicked(customTile))
         val customEvent = vm.lastPlaybackEvent.filterNotNull().first { it.tileId == "custom_1" }
-        assertEquals(TilePlaybackPath.AUDIO_RECORDING, customEvent.path)
+        assertEquals(recordedTilePath, customEvent.path)
         assertTrue(customEvent.fileExists)
         assertFalse(customEvent.usedFallback)
 
         vm.onAction(CommunicationAction.TileClicked(editedStarterCustom))
         val starterCustomEvent = vm.lastPlaybackEvent.filterNotNull().first { it.tileId == "stop" }
-        assertEquals(TilePlaybackPath.AUDIO_RECORDING, starterCustomEvent.path)
+        assertEquals(recordedTilePath, starterCustomEvent.path)
         assertTrue(starterCustomEvent.fileExists)
         assertFalse(starterCustomEvent.usedFallback)
 
         vm.onAction(CommunicationAction.TileClicked(editedStarterBundled))
         val starterBundledEvent = vm.lastPlaybackEvent.filterNotNull().first { it.tileId == "water" }
-        assertEquals(TilePlaybackPath.TTS, starterBundledEvent.path)
+        assertEquals(recordedTilePath, starterBundledEvent.path)
         assertFalse(starterBundledEvent.usedFallback)
 
         vm.onAction(CommunicationAction.TileClicked(noAudioTile))

@@ -439,13 +439,14 @@ class LanguageSeparationInstrumentedTest {
         assertEquals(initialRecBounds.left.value, afterRecBounds.left.value, 1f)
         assertEquals(initialFolderBounds.top.value, afterFolderBounds.top.value, 1f)
 
-        // Tapping recorded tile still plays custom WAV even with tilesUseTts=true
+        // Recorded tiles also use Hebrew TTS with tilesUseTts enabled.
         composeRule.onNodeWithText("קול שלי").performClick()
         composeRule.waitForIdle()
         val playbackEvent = commViewModel.lastPlaybackEvent.value
         assertNotNull(playbackEvent)
-        assertEquals(TilePlaybackPath.AUDIO_RECORDING, playbackEvent?.path)
+        assertEquals(TilePlaybackPath.TTS, playbackEvent?.path)
         assertTrue(playbackEvent?.fileExists == true)
+        assertEquals(Locale.forLanguageTag("he-IL"), commViewModel.lastRequestedTtsLocale.value)
 
         // Tapping Hebrew TTS tile still requests he-IL locale
         composeRule.onNodeWithText("מים").performClick()

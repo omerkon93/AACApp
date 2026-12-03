@@ -52,15 +52,13 @@ object TilePlaybackResolver {
     fun resolve(
         ttsText: String,
         audioUri: String?,
-        isCustomAudio: Boolean,
         tilesUseTts: Boolean,
         canPlayAudio: (String) -> Boolean,
     ): TilePlaybackDecision {
         val cleanAudioUri = audioUri?.trim()?.takeIf { it.isNotEmpty() }
         val cleanTtsText = ttsText.trim().takeIf { it.isNotEmpty() }
 
-        val shouldPreferAudio = cleanAudioUri != null && (isCustomAudio || !tilesUseTts)
-        if (shouldPreferAudio) {
+        if (!tilesUseTts && cleanAudioUri != null) {
             if (canPlayAudio(cleanAudioUri)) {
                 return TilePlaybackDecision.PlayAudio(
                     audioUri = cleanAudioUri,
@@ -107,7 +105,6 @@ class TileSpeechPlayer(
         val decision = TilePlaybackResolver.resolve(
             ttsText = ttsText,
             audioUri = audioUri,
-            isCustomAudio = isCustomAudio,
             tilesUseTts = tilesUseTts,
             canPlayAudio = { path -> audioPlayer.canPlayAudio(path) },
         )
@@ -189,7 +186,7 @@ class TileSpeechPlayer(
                         isCustomAudio = isCustomAudio,
                         tilesUseTts = tilesUseTts,
                         fileExists = fileExists,
-                        usedFallback = !audioUri.isNullOrBlank() && (isCustomAudio || !tilesUseTts),
+                        usedFallback = !tilesUseTts && !audioUri.isNullOrBlank(),
                     )
                 )
                 TilePlaybackPath.NONE
@@ -208,7 +205,6 @@ class TileSpeechPlayer(
         val decision = TilePlaybackResolver.resolve(
             ttsText = ttsText,
             audioUri = audioUri,
-            isCustomAudio = isCustomAudio,
             tilesUseTts = tilesUseTts,
             canPlayAudio = { path -> audioPlayer.canPlayAudio(path) },
         )
@@ -288,7 +284,7 @@ class TileSpeechPlayer(
                         isCustomAudio = isCustomAudio,
                         tilesUseTts = tilesUseTts,
                         fileExists = fileExists,
-                        usedFallback = !audioUri.isNullOrBlank() && (isCustomAudio || !tilesUseTts),
+                        usedFallback = !tilesUseTts && !audioUri.isNullOrBlank(),
                     )
                 )
                 TilePlaybackPath.NONE
