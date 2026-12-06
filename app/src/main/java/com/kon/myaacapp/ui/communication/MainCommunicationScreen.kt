@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.toColorInt
 import coil.compose.rememberAsyncImagePainter
 import com.kon.myaacapp.R
+import com.kon.myaacapp.data.repository.DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE
 import com.kon.myaacapp.domain.model.CombinedTile
 import com.kon.myaacapp.domain.model.TileType
 import com.kon.myaacapp.domain.service.Gender
@@ -170,6 +171,7 @@ fun MainCommunicationScreen(
 
         gridColumns = state.gridColumns,
         gridRows = state.gridRows,
+        keepPortraitLayoutInLandscape = state.keepPortraitLayoutInLandscape,
 
         gridTileScale =
             state.gridTileScale,
@@ -251,7 +253,12 @@ fun MainCommunicationScreenContent(
     boardUpdateErrorMessage: String? = null,
     onGetLatestBoardClick: () -> Unit = {},
     onRefreshBoardUpdates: (() -> Unit)? = null,
+    keepPortraitLayoutInLandscape: Boolean = DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE,
 ) {
+    val roomyWindow = hasRoomForLargerBoardControls()
+    val windowControlScale = if (roomyWindow) LARGE_BOARD_CONTROL_SCALE else 1f
+    val controlScale = actionButtonScale * windowControlScale
+
     CompositionLocalProvider(
         LocalLayoutDirection provides boardLayoutDirection,
     ) {
@@ -269,8 +276,9 @@ fun MainCommunicationScreenContent(
                     userGender = userGender,
                     onSettingsClick = onNavigateToAdmin,
                     onRefreshBoardUpdates = onRefreshBoardUpdates,
-                    imageScale = barTileImageScale,
-                    titleScale = barTileTitleScale,
+                    imageScale = barTileImageScale * if (roomyWindow) 1.15f else 1f,
+                    titleScale = barTileTitleScale * if (roomyWindow) 1.5f else 1f,
+                    settingsScale = windowControlScale,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
@@ -287,7 +295,7 @@ fun MainCommunicationScreenContent(
                 onHomeClick = onHomeClick,
                 showSettingsFallback = !showSentenceBar,
                 canGoBack = currentParentId != null,
-                scale = actionButtonScale,
+                scale = controlScale,
                 showClearButton = showSentenceBar,
                 showBackButton = showBackButton,
                 showBackspaceButton = showSentenceBar && showBackspaceButton,
@@ -317,21 +325,21 @@ fun MainCommunicationScreenContent(
 
             val orientation = LocalConfiguration.current.orientation
 
-            val columns = if (
-                orientation == Configuration.ORIENTATION_LANDSCAPE
-            ) {
-                gridColumns * 2
-            } else {
-                gridColumns
-            }
-
-            val totalCellsToRender = gridRows * columns
-
             val tileMap: Map<Int, CombinedTile> = remember(tiles) {
                 tiles.associateBy { tile ->
                     tile.layoutState.cellIndex
                 }
             }
+            val gridLayout = remember(gridColumns, gridRows, orientation, keepPortraitLayoutInLandscape, tileMap) {
+                boardGridLayout(
+                    portraitColumns = gridColumns,
+                    rows = gridRows,
+                    landscape = orientation == Configuration.ORIENTATION_LANDSCAPE,
+                    keepPortraitLayout = keepPortraitLayoutInLandscape,
+                    highestCellIndex = tileMap.keys.maxOrNull() ?: -1,
+                )
+            }
+            val columns = gridLayout.columns
 
             BoxWithConstraints(
                 modifier = Modifier
@@ -347,6 +355,15 @@ fun MainCommunicationScreenContent(
                     0.dp,
                     (maxHeight - totalVerticalSpacing) / gridRows
                 )
+                val cellWidth = (maxWidth - spacing * (columns - 1)) / columns
+                val tileScale = if (roomyWindow) {
+                    boardTileContentScale(
+                        width = cellWidth * gridTileContainerScale,
+                        height = cellHeight * gridTileContainerScale,
+                    )
+                } else {
+                    1f
+                }
 
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
@@ -357,13 +374,13 @@ fun MainCommunicationScreenContent(
                     userScrollEnabled = false
                 ) {
                     items(
-                        count = totalCellsToRender,
+                        count = gridLayout.cellIndices.size,
                         key = { index ->
-                            tileMap[index]?.definition?.id
+                            gridLayout.cellIndices[index]?.let(tileMap::get)?.definition?.id
                                 ?: "empty_cell_$index"
                         }
                     ) { index ->
-                        val tile: CombinedTile? = tileMap[index]
+                        val tile = gridLayout.cellIndices[index]?.let(tileMap::get)
 
                         Box(
                             modifier = Modifier
@@ -375,7 +392,9 @@ fun MainCommunicationScreenContent(
                                 AACTileItem(
                                     tile = tile,
                                     userGender = userGender,
-                                    scale = gridTileScale,
+                                    scale = gridTileScale * tileScale,
+                                    labelLines = if (tileScale >= 1.25f) 2 else 1,
+                                    fitEmoji = roomyWindow,
                                     modifier = Modifier.fillMaxSize(
                                         fraction = gridTileContainerScale
                                     ),
@@ -397,7 +416,7 @@ fun MainCommunicationScreenContent(
         if (!homeInActionBar) {
             BottomHomeBar(
                 onHomeClick = onHomeClick,
-                scale = actionButtonScale
+                scale = controlScale
             )
         }
     }
@@ -532,14 +551,15 @@ fun SentenceBar(
     onRefreshBoardUpdates: (() -> Unit)?,
     imageScale: Float,
     titleScale: Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    settingsScale: Float = 1f,
 ) {
     val rowModifier = Modifier
         .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
         .padding(8.dp)
 
     val settingsButtonModifier = Modifier
-        .size(48.dp)
+        .size((48 * settingsScale).dp)
         .clip(CircleShape)
         .background(MaterialTheme.colorScheme.surface)
 
@@ -635,7 +655,7 @@ fun SentenceBar(
         BoardSettingsButton(
             onSettingsClick = onSettingsClick,
             onRefreshBoardUpdates = onRefreshBoardUpdates,
-            iconSize = 24.dp,
+            iconSize = (24 * settingsScale).dp,
             iconTint = MaterialTheme.colorScheme.onSurface,
             modifier = settingsButtonModifier,
         )
@@ -824,7 +844,9 @@ fun AACTileItem(
     userGender: Gender,
     scale: Float,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    labelLines: Int = 1,
+    fitEmoji: Boolean = false,
+    onClick: () -> Unit,
 ) {
     val backgroundColor =
         remember(tile.definition.backgroundColorHex, tile.definition.partOfSpeech) {
@@ -853,6 +875,8 @@ fun AACTileItem(
         tileType = tile.definition.resolvedType,
         isHidden = tile.layoutState.isHidden,
         scale = scale,
+        labelLines = labelLines,
+        fitEmoji = fitEmoji,
         modifier = modifier,
         onClick = onClick
     )
@@ -869,6 +893,8 @@ fun TileUI(
     isHidden: Boolean = false,
     scale: Float = 1.0f,
     labelFontSize: TextUnit = 14.sp,
+    labelLines: Int = 1,
+    fitEmoji: Boolean = false,
     onClick: () -> Unit,
 ) {
     if (isHidden) return
@@ -915,7 +941,13 @@ fun TileUI(
                             contentScale = ContentScale.Fit
                         )
                     } else if (emoji != null) {
-                        Text(text = emoji, fontSize = (56f * scale).sp)
+                        val emojiSize = (56f * scale).sp
+                        Text(
+                            text = emoji,
+                            fontSize = emojiSize,
+                            maxLines = if (fitEmoji) 1 else Int.MAX_VALUE,
+                            autoSize = if (fitEmoji) boardEmojiAutoSize(emojiSize) else null,
+                        )
                     }
                 }
 
@@ -924,7 +956,7 @@ fun TileUI(
                     fontSize = (labelFontSize.value * scale).sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = labelLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                     color = FitzgeraldTileContent

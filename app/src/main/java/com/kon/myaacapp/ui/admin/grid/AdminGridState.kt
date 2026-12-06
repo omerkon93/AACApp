@@ -30,40 +30,6 @@ data class AdminGridState(
     val safeGridRows: Int
         get() = gridRows.coerceAtLeast(1)
 
-    val maximumTileIndex: Int
-        get() = tiles.maxOfOrNull { tile ->
-            tile.layoutState.cellIndex
-        } ?: -1
-
-    fun requiredRows(
-        columnCount: Int,
-    ): Int {
-        val safeColumnCount =
-            columnCount.coerceAtLeast(1)
-
-        val rowsRequiredByTiles =
-            if (maximumTileIndex >= 0) {
-                (maximumTileIndex / safeColumnCount) + 1
-            } else {
-                1
-            }
-
-        return maxOf(
-            safeGridRows,
-            rowsRequiredByTiles,
-        )
-    }
-
-    fun maximumCells(
-        columnCount: Int,
-    ): Int {
-        val safeColumnCount =
-            columnCount.coerceAtLeast(1)
-
-        return safeColumnCount *
-                requiredRows(safeColumnCount)
-    }
-
     val tileMap: Map<Int, CombinedTile>
         get() = tiles.associateBy { tile ->
             tile.layoutState.cellIndex

@@ -161,6 +161,7 @@ fun AdminDashboardScreen(
 
     val gridRows =
         state.gridRows
+    val keepPortraitLayoutInLandscape = state.keepPortraitLayoutInLandscape
 
     val gridTileScale =
         state.gridTileScale
@@ -344,6 +345,7 @@ fun AdminDashboardScreen(
                                 AdminEditableGridScreen(
                                     state = state,
                                     onAction = onAction,
+                                    keepPortraitLayoutInLandscape = keepPortraitLayoutInLandscape,
                                 )
                             }
                         }

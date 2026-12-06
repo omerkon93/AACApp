@@ -144,17 +144,20 @@ class CommunicationViewModel(
             settingsRepository.gridTileScaleFlow,
             settingsRepository
                 .gridTileContainerScaleFlow,
+            settingsRepository.keepPortraitLayoutInLandscapeFlow,
         ) {
                 columns,
                 rows,
                 tileScale,
-                containerScale ->
+                containerScale,
+                keepPortraitLayoutInLandscape ->
 
             CommunicationGridSettings(
                 columns = columns,
                 rows = rows,
                 tileScale = tileScale,
                 containerScale = containerScale,
+                keepPortraitLayoutInLandscape = keepPortraitLayoutInLandscape,
             )
         }
 
@@ -269,6 +272,7 @@ class CommunicationViewModel(
                     layout.grid.columns,
                 gridRows =
                     layout.grid.rows,
+                keepPortraitLayoutInLandscape = layout.grid.keepPortraitLayoutInLandscape,
                 gridTileScale =
                     layout.grid.tileScale,
                 gridTileContainerScale =
@@ -592,6 +596,7 @@ private data class CommunicationGridSettings(
     val rows: Int,
     val tileScale: Float,
     val containerScale: Float,
+    val keepPortraitLayoutInLandscape: Boolean,
 )
 
 private data class CommunicationBarSettings(

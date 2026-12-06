@@ -84,10 +84,12 @@ class AdminDashboardViewModel(
         combine(
             settingsRepository.gridColumnsFlow,
             settingsRepository.gridRowsFlow,
-        ) { columns, rows ->
+            settingsRepository.keepPortraitLayoutInLandscapeFlow,
+        ) { columns, rows, keepPortraitLayoutInLandscape ->
             AdminGridSizeSettings(
                 columns = columns,
                 rows = rows,
+                keepPortraitLayoutInLandscape = keepPortraitLayoutInLandscape,
             )
         }
 
@@ -111,6 +113,7 @@ class AdminDashboardViewModel(
             AdminDashboardGridSettings(
                 columns = size.columns,
                 rows = size.rows,
+                keepPortraitLayoutInLandscape = size.keepPortraitLayoutInLandscape,
                 tileScale = scale.tileScale,
                 containerScale =
                     scale.containerScale,
@@ -166,6 +169,7 @@ class AdminDashboardViewModel(
 
                 gridRows =
                     grid.rows,
+                keepPortraitLayoutInLandscape = grid.keepPortraitLayoutInLandscape,
 
                 gridTileScale =
                     grid.tileScale,
@@ -428,6 +432,7 @@ private data class AdminDashboardContent(
 private data class AdminGridSizeSettings(
     val columns: Int,
     val rows: Int,
+    val keepPortraitLayoutInLandscape: Boolean,
 )
 
 private data class AdminGridScaleSettings(
@@ -438,6 +443,7 @@ private data class AdminGridScaleSettings(
 private data class AdminDashboardGridSettings(
     val columns: Int,
     val rows: Int,
+    val keepPortraitLayoutInLandscape: Boolean,
     val tileScale: Float,
     val containerScale: Float,
 )

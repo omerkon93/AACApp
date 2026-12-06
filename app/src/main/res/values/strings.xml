@@ -31,9 +31,10 @@
     <string name="lang_download_failed">הורדת שפה נכשלה: %1$s</string>
     <string name="retry">נסה שוב</string>
     <string name="caregiver_screen_lock_unlock">אמתו את נעילת המסך כדי לפתוח את הגדרות המטפל.</string>
-    <string name="caregiver_screen_lock_required">הגדירו נעילת מסך בהגדרות Android כדי לפתוח את הגדרות המטפל.</string>
     <string name="caregiver_screen_lock_unavailable">לא ניתן לפתוח את מסך האימות של Android. נסו שוב מלוח התקשורת.</string>
-    <string name="caregiver_open_android_settings">פתיחת הגדרות Android</string>
+    <string name="caregiver_fallback_prompt">אין נעילת מסך במכשיר. הזינו %1$s כדי לפתוח את הגדרות המטפל.</string>
+    <string name="caregiver_fallback_code">קוד גישה</string>
+    <string name="caregiver_fallback_open_settings">פתיחת ההגדרות</string>
     <string name="tile_hidden">מוסתר</string>
     <string name="grammatical_gender">מגדר דקדוקי</string>
     <string name="male">זכר</string>
@@ -317,6 +318,8 @@
     <string name="setting_home_in_action_bar_desc">העברת כפתור הבית מהתחתית לשורת הפעולות</string>
     <string name="setting_grid_columns">מספר עמודות במסך הראשי</string>
     <string name="setting_grid_rows">מספר שורות במסך הראשי</string>
+    <string name="setting_keep_portrait_layout_in_landscape">שמירת סידור האריחים במצב אופקי</string>
+    <string name="setting_keep_portrait_layout_in_landscape_desc">האריחים מהמצב האנכי נשארים יחד במרכז, ואריחים נוספים מופיעים בצדדים.</string>
     <string name="save_layout_as_default">שמור הגדרות כברירת מחדל</string>
     <string name="restore_default_layout_settings">שחזר הגדרות ברירת מחדל</string>
     <string name="layout_preview_title">תצוגה מקדימה</string>

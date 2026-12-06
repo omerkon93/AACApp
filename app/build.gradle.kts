@@ -39,7 +39,7 @@ val appVersionCode =
     (project.findProperty("myaac.versionCode") as? String)
         ?.trim()
         ?.toIntOrNull()
-        ?: 3
+        ?: 5
 
 val appVersionName =
     (project.findProperty("myaac.versionName") as? String)

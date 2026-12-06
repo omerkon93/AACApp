@@ -1,6 +1,7 @@
 package com.kon.myaacapp.ui.communication
 
 import androidx.compose.runtime.Immutable
+import com.kon.myaacapp.data.repository.DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE
 import com.kon.myaacapp.domain.model.CombinedTile
 import com.kon.myaacapp.domain.service.Gender
 
@@ -29,6 +30,7 @@ data class CommunicationState(
     val showBackspaceButton: Boolean = true,
     val showSpeakButton: Boolean = true,
     val homeInActionBar: Boolean = true,
+    val keepPortraitLayoutInLandscape: Boolean = DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE,
 
     val layoutSettingsLoaded: Boolean = false,
     val isLoading: Boolean = true,

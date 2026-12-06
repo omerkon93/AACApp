@@ -45,6 +45,10 @@ class LayoutSettingsViewModel(
                 updateGridRows(action.value)
             }
 
+            is LayoutSettingsAction.KeepPortraitLayoutInLandscapeChanged -> {
+                persistSetting { settingsRepository.updateKeepPortraitLayoutInLandscape(action.enabled) }
+            }
+
             is LayoutSettingsAction.GridTileScaleChanged -> {
                 updateGridTileScale(action.value)
             }
@@ -133,6 +137,7 @@ class LayoutSettingsViewModel(
                             combinedSettings
                                 .gridSettings
                                 .gridColumns,
+                        keepPortraitLayoutInLandscape = combinedSettings.gridSettings.keepPortraitLayoutInLandscape,
 
                         gridRows =
                             combinedSettings
@@ -200,13 +205,16 @@ class LayoutSettingsViewModel(
             settingsRepository.gridRowsFlow,
             settingsRepository.gridTileScaleFlow,
             settingsRepository.gridTileContainerScaleFlow,
+            settingsRepository.keepPortraitLayoutInLandscapeFlow,
         ) {
                 gridColumns,
                 gridRows,
                 gridTileScale,
-                gridTileContainerScale ->
+                gridTileContainerScale,
+                keepPortraitLayoutInLandscape ->
 
             GridSettings(
+                keepPortraitLayoutInLandscape = keepPortraitLayoutInLandscape,
                 gridColumns =
                     gridColumns.coerceIn(
                         minimumValue = 1,
@@ -568,6 +576,7 @@ class LayoutSettingsViewModel(
 }
 
 private data class GridSettings(
+    val keepPortraitLayoutInLandscape: Boolean,
     val gridColumns: Int,
     val gridRows: Int,
     val gridTileScale: Float,

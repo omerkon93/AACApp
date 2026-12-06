@@ -1,6 +1,8 @@
 package com.kon.myaacapp.ui.admin.layout
 
 sealed interface LayoutSettingsAction {
+    data class KeepPortraitLayoutInLandscapeChanged(val enabled: Boolean) : LayoutSettingsAction
+
 
     data class GridColumnsChanged(
         val value: Int,

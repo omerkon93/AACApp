@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kon.myaacapp.R
 import com.kon.myaacapp.domain.model.TileType
+import com.kon.myaacapp.ui.communication.LARGE_BOARD_CONTROL_SCALE
 import com.kon.myaacapp.ui.communication.TileUI
+import com.kon.myaacapp.ui.communication.boardTileContentScale
+import com.kon.myaacapp.ui.communication.hasRoomForLargerBoardControls
 
 @Composable
 fun AdminLayoutSettingsScreen(
@@ -180,6 +184,15 @@ fun AdminLayoutSettingsScreen(
         )
 
         HorizontalDivider()
+
+        SettingToggle(
+            title = stringResource(R.string.setting_keep_portrait_layout_in_landscape),
+            description = stringResource(R.string.setting_keep_portrait_layout_in_landscape_desc),
+            checked = state.keepPortraitLayoutInLandscape,
+            onCheckedChange = { enabled ->
+                onAction(LayoutSettingsAction.KeepPortraitLayoutInLandscapeChanged(enabled))
+            },
+        )
 
         SettingToggle(
             title = stringResource(
@@ -394,6 +407,9 @@ fun LayoutPreview(
     actionButtonScale: Float,
     showSentenceBar: Boolean
 ) {
+    val roomyWindow = hasRoomForLargerBoardControls()
+    val controlScale = actionButtonScale * if (roomyWindow) LARGE_BOARD_CONTROL_SCALE else 1f
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -518,19 +534,29 @@ fun LayoutPreview(
                     color = Color.LightGray
                 )
 
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(130.dp),
                     contentAlignment = Alignment.Center
                 ) {
+                    val tileScale = if (roomyWindow) {
+                        boardTileContentScale(
+                            width = maxWidth * gridTileContainerScale,
+                            height = maxHeight * gridTileContainerScale,
+                        )
+                    } else {
+                        1f
+                    }
                     TileUI(
                         label = stringResource(R.string.layout_preview_sample_more),
                         imageUri = null,
                         emoji = "➕",
                         backgroundColor = Color(0xFF90CAF9),
                         tileType = TileType.BASIC,
-                        scale = gridTileScale,
+                        scale = gridTileScale * tileScale,
+                        labelLines = if (tileScale >= 1.25f) 2 else 1,
+                        fitEmoji = roomyWindow,
                         modifier = Modifier.fillMaxSize(
                             fraction = gridTileContainerScale
                         ),
@@ -563,7 +589,7 @@ fun LayoutPreview(
                                 fraction = actionButtonScale
                                     .coerceIn(0.5f, 1f)
                             )
-                            .height((64f * actionButtonScale).dp),
+                            .height((64f * controlScale).dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFF4F535B)
                         ),
@@ -575,7 +601,7 @@ fun LayoutPreview(
                             contentDescription = null,
                             tint = Color.White,
                             modifier = Modifier.size(
-                                (32f * actionButtonScale).dp
+                                (32f * controlScale).dp
                             )
                         )
                     }

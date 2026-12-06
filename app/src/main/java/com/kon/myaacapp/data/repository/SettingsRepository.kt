@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import java.io.IOException
 
+internal const val DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE = true
+
 enum class DriveBackupRole {
     NONE,
     SENDER,
@@ -48,6 +50,7 @@ data class ExportedBoardSettings(
     val userGender: String = Gender.MALE.name,
     val languageCode: String = "he",
     val boardLanguageCode: String? = null,
+    val keepPortraitLayoutInLandscape: Boolean = DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE,
 ) {
     fun resolvedBoardLanguageCode(): String =
         LocaleHelper.normalize(boardLanguageCode ?: languageCode)
@@ -76,6 +79,7 @@ data class BoardSettingsSnapshot(
     val interfaceLanguageCode: String? = null,
     val languageSeparationMigrated: Boolean? = null,
     val freeCustomProfileLocked: Boolean? = null,
+    val keepPortraitLayoutInLandscape: Boolean? = null,
 )
 
 // Kept at the top level as per DataStore best practices to guarantee a single instance
@@ -181,6 +185,8 @@ class SettingsRepository(
         val HOME_IN_ACTION_BAR = booleanPreferencesKey("home_in_action_bar")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
         val GRID_ROWS = intPreferencesKey("grid_rows")
+        val KEEP_PORTRAIT_LAYOUT = booleanPreferencesKey("keep_portrait_layout_in_landscape")
+        val DEFAULT_KEEP_PORTRAIT_LAYOUT = booleanPreferencesKey("default_keep_portrait_layout_in_landscape")
 
         // Saved user-default layout settings
         val DEFAULT_GRID_COLUMNS =
@@ -628,6 +634,12 @@ class SettingsRepository(
                     ?: FACTORY_GRID_ROWS
             }
             .distinctUntilChanged()
+
+    val keepPortraitLayoutInLandscapeFlow: Flow<Boolean> = basePreferencesFlow
+        .map { preferences ->
+            preferences[PreferencesKeys.KEEP_PORTRAIT_LAYOUT] ?: DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE
+        }
+        .distinctUntilChanged()
 
     suspend fun updateActiveProfileId(profileId: String) {
         store.edit { preferences ->
@@ -1104,8 +1116,16 @@ class SettingsRepository(
         onBoardContentChanged?.invoke()
     }
 
+    suspend fun updateKeepPortraitLayoutInLandscape(enabled: Boolean) {
+        store.edit { it[PreferencesKeys.KEEP_PORTRAIT_LAYOUT] = enabled }
+        onBoardContentChanged?.invoke()
+    }
+
     suspend fun saveCurrentLayoutAsDefault() {
         store.edit { preferences ->
+            preferences[PreferencesKeys.DEFAULT_KEEP_PORTRAIT_LAYOUT] =
+                preferences[PreferencesKeys.KEEP_PORTRAIT_LAYOUT] ?: DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE
+
             preferences[PreferencesKeys.DEFAULT_GRID_COLUMNS] =
                 preferences[PreferencesKeys.GRID_COLUMNS]
                     ?: FACTORY_GRID_COLUMNS
@@ -1159,6 +1179,9 @@ class SettingsRepository(
 
     suspend fun restoreDefaultLayoutSettings() {
         store.edit { preferences ->
+            preferences[PreferencesKeys.KEEP_PORTRAIT_LAYOUT] =
+                preferences[PreferencesKeys.DEFAULT_KEEP_PORTRAIT_LAYOUT] ?: DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE
+
             preferences[PreferencesKeys.GRID_COLUMNS] =
                 preferences[PreferencesKeys.DEFAULT_GRID_COLUMNS]
                     ?: FACTORY_GRID_COLUMNS
@@ -1257,6 +1280,8 @@ class SettingsRepository(
             userGender = normalizedGender,
             languageCode = normalizedBoardLanguage,
             boardLanguageCode = normalizedBoardLanguage,
+            keepPortraitLayoutInLandscape = preferences[PreferencesKeys.KEEP_PORTRAIT_LAYOUT]
+                ?: DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE,
         )
     }
 
@@ -1291,6 +1316,7 @@ class SettingsRepository(
             }
             preferences[PreferencesKeys.GRID_COLUMNS] = settings.gridColumns.coerceIn(1, 8)
             preferences[PreferencesKeys.GRID_ROWS] = settings.gridRows.coerceIn(1, 10)
+            preferences[PreferencesKeys.KEEP_PORTRAIT_LAYOUT] = settings.keepPortraitLayoutInLandscape
             preferences[PreferencesKeys.GRID_TILE_SCALE] = settings.gridTileScale.coerceIn(0.5f, 2f)
             preferences[PreferencesKeys.GRID_TILE_CONTAINER_SCALE] =
                 settings.gridTileContainerScale.coerceIn(0.5f, 1f)
@@ -1336,6 +1362,7 @@ class SettingsRepository(
             interfaceLanguageCode = preferences[PreferencesKeys.INTERFACE_LANGUAGE_CODE],
             languageSeparationMigrated = preferences[PreferencesKeys.LANGUAGE_SEPARATION_MIGRATED],
             freeCustomProfileLocked = preferences[PreferencesKeys.FREE_CUSTOM_PROFILE_LOCKED],
+            keepPortraitLayoutInLandscape = preferences[PreferencesKeys.KEEP_PORTRAIT_LAYOUT],
         )
     }
 
@@ -1353,6 +1380,7 @@ class SettingsRepository(
             setOrRemove(PreferencesKeys.SELECTED_CUSTOM_PROFILE_ID, snapshot.selectedCustomProfileId)
             setOrRemove(PreferencesKeys.GRID_COLUMNS, snapshot.gridColumns)
             setOrRemove(PreferencesKeys.GRID_ROWS, snapshot.gridRows)
+            setOrRemove(PreferencesKeys.KEEP_PORTRAIT_LAYOUT, snapshot.keepPortraitLayoutInLandscape)
             setOrRemove(PreferencesKeys.GRID_TILE_SCALE, snapshot.gridTileScale)
             setOrRemove(PreferencesKeys.GRID_TILE_CONTAINER_SCALE, snapshot.gridTileContainerScale)
             setOrRemove(PreferencesKeys.BAR_TILE_IMAGE_SCALE, snapshot.barTileImageScale)

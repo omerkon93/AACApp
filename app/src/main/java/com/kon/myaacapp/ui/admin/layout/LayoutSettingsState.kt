@@ -1,10 +1,12 @@
 package com.kon.myaacapp.ui.admin.layout
 
 import androidx.compose.runtime.Immutable
+import com.kon.myaacapp.data.repository.DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE
 
 @Immutable
 data class LayoutSettingsState(
     val gridColumns: Int = 3,
+    val keepPortraitLayoutInLandscape: Boolean = DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE,
     val gridRows: Int = 5,
 
     val gridTileScale: Float = 1f,

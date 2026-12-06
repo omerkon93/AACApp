@@ -33,9 +33,10 @@
     <string name="lang_download_failed">Language download failed: %1$s</string>
     <string name="retry">Retry</string>
     <string name="caregiver_screen_lock_unlock">Confirm your screen lock to open caregiver settings.</string>
-    <string name="caregiver_screen_lock_required">Set a screen lock in Android Settings to open caregiver settings.</string>
     <string name="caregiver_screen_lock_unavailable">Android couldn’t open screen-lock verification. Try again from the board.</string>
-    <string name="caregiver_open_android_settings">Open Android settings</string>
+    <string name="caregiver_fallback_prompt">This device has no screen lock. Enter %1$s to open Caregiver Settings.</string>
+    <string name="caregiver_fallback_code">Access code</string>
+    <string name="caregiver_fallback_open_settings">Open settings</string>
     <string name="tile_hidden">Hidden</string>
     <string name="grammatical_gender">Grammatical Gender</string>
     <string name="male">Male</string>
@@ -319,6 +320,8 @@
     <string name="setting_home_in_action_bar_desc">Move the Home button from the bottom bar into the action row</string>
     <string name="setting_grid_columns">Grid Columns (Portrait)</string>
     <string name="setting_grid_rows">Grid Rows (Portrait)</string>
+    <string name="setting_keep_portrait_layout_in_landscape">Keep portrait layout in landscape</string>
+    <string name="setting_keep_portrait_layout_in_landscape_desc">Keep portrait tiles together in the center and put extra tiles on the sides.</string>
     <string name="save_layout_as_default">Save layout settings as default</string>
     <string name="restore_default_layout_settings">Restore default layout settings</string>
     <string name="layout_preview_title">Preview</string>

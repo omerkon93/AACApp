@@ -55,9 +55,14 @@ import androidx.compose.ui.zIndex
 import androidx.core.graphics.toColorInt
 import coil.compose.rememberAsyncImagePainter
 import com.kon.myaacapp.R
+import com.kon.myaacapp.data.repository.DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE
 import com.kon.myaacapp.domain.model.CombinedTile
 import com.kon.myaacapp.domain.model.TileType
 import com.kon.myaacapp.service.image.ImageStorageService
+import com.kon.myaacapp.ui.communication.boardEmojiAutoSize
+import com.kon.myaacapp.ui.communication.boardGridLayout
+import com.kon.myaacapp.ui.communication.boardTileContentScale
+import com.kon.myaacapp.ui.communication.hasRoomForLargerBoardControls
 import com.kon.myaacapp.ui.theme.FitzgeraldTileContent
 import com.kon.myaacapp.ui.theme.resolveFitzgeraldColor
 
@@ -65,21 +70,11 @@ import com.kon.myaacapp.ui.theme.resolveFitzgeraldColor
 fun AdminEditableGridScreen(
     state: AdminGridState,
     onAction: (AdminGridAction) -> Unit,
+    keepPortraitLayoutInLandscape: Boolean = DEFAULT_KEEP_PORTRAIT_LAYOUT_IN_LANDSCAPE,
 ) {
+    val roomyWindow = hasRoomForLargerBoardControls()
     val orientation =
         LocalConfiguration.current.orientation
-
-    val columns = if (
-        orientation ==
-        Configuration.ORIENTATION_LANDSCAPE
-    ) {
-        state.safeGridColumns * 2
-    } else {
-        state.safeGridColumns
-    }
-
-    val maxCells =
-        state.maximumCells(columns)
 
     val gridState =
         rememberLazyGridState()
@@ -87,13 +82,26 @@ fun AdminEditableGridScreen(
     val tileMap = remember(state.tiles) {
         state.tileMap
     }
+    val visibleRows = state.safeGridRows
+    val portraitColumns = state.safeGridColumns
+    val gridLayout = remember(portraitColumns, visibleRows, orientation, keepPortraitLayoutInLandscape, tileMap) {
+        boardGridLayout(
+            portraitColumns = portraitColumns,
+            rows = visibleRows,
+            landscape = orientation == Configuration.ORIENTATION_LANDSCAPE,
+            keepPortraitLayout = keepPortraitLayoutInLandscape,
+            highestCellIndex = tileMap.keys.maxOrNull() ?: -1,
+            editing = true,
+        )
+    }
+    val columns = gridLayout.columns
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
     ) {
         val spacing = 8.dp
 
-        val visibleRows = state.safeGridRows
+        val contentPadding = 8.dp
 
         val totalVerticalSpacing =
             spacing * (visibleRows - 1)
@@ -106,6 +114,13 @@ fun AdminEditableGridScreen(
                             16.dp
                     ) / visibleRows
         )
+        val cellWidth = (maxWidth - 16.dp - spacing * (columns - 1)) / columns
+        val containerScale = state.gridTileContainerScale.coerceIn(0.1f, 1f)
+        val tileScale = if (roomyWindow) {
+            boardTileContentScale(cellWidth * containerScale, cellHeight * containerScale)
+        } else {
+            1f
+        }
 
         LazyVerticalGrid(
             state = gridState,
@@ -114,33 +129,35 @@ fun AdminEditableGridScreen(
                 .fillMaxSize()
                 .pointerInput(
                     gridState,
+                    gridLayout,
                     onAction,
                 ) {
                     fun getIndexFromTouch(
                         touchX: Float,
                         touchY: Float,
                     ): Int? {
+                        val paddingPx = contentPadding.roundToPx()
                         val matchedItem =
                             gridState.layoutInfo
                                 .visibleItemsInfo
                                 .find { itemInfo ->
                                     val left =
-                                        itemInfo.offset.x.toFloat()
+                                        itemInfo.offset.x + paddingPx
 
                                     val right =
                                         left + itemInfo.size.width
 
                                     val top =
-                                        itemInfo.offset.y.toFloat()
+                                        itemInfo.offset.y + paddingPx
 
                                     val bottom =
                                         top + itemInfo.size.height
 
-                                    touchX in left..right &&
-                                            touchY in top..bottom
+                                    touchX >= left && touchX < right &&
+                                            touchY >= top && touchY < bottom
                                 }
 
-                        return matchedItem?.index
+                        return matchedItem?.key as? Int
                     }
 
                     detectDragGesturesAfterLongPress(
@@ -184,25 +201,26 @@ fun AdminEditableGridScreen(
                         },
                     )
                 },
-            contentPadding = PaddingValues(8.dp),
+            contentPadding = PaddingValues(contentPadding),
             horizontalArrangement =
                 Arrangement.spacedBy(spacing),
             verticalArrangement =
                 Arrangement.spacedBy(spacing)
         ) {
             items(
-                count = maxCells,
+                count = gridLayout.cellIndices.size,
                 key = { index ->
-                    index
+                    gridLayout.cellIndices[index] ?: "unused_cell_$index"
                 }
             ) { index ->
-                val tile = tileMap[index]
+                val cellIndex = gridLayout.cellIndices[index]
+                val tile = cellIndex?.let(tileMap::get)
 
                 val isDragged =
-                    index == state.draggedIndex
+                    cellIndex != null && cellIndex == state.draggedIndex
 
                 val isHovered =
-                    index == state.hoveredIndex
+                    cellIndex != null && cellIndex == state.hoveredIndex
 
                 val dragScale by animateFloatAsState(
                     targetValue = if (isDragged) {
@@ -249,16 +267,14 @@ fun AdminEditableGridScreen(
                     if (tile != null) {
                         Box(
                             modifier = Modifier.fillMaxSize(
-                                fraction =
-                                    state.gridTileContainerScale.coerceIn(
-                                        minimumValue = 0.1f,
-                                        maximumValue = 1f,
-                                    )
+                                fraction = containerScale,
                             )
                         ) {
                             AdminTileItem(
                                 tile = tile,
-                                scale = state.gridTileScale,
+                                scale = state.gridTileScale * tileScale,
+                                labelLines = if (tileScale >= 1.25f) 2 else 1,
+                                fitEmoji = roomyWindow,
                                 onEdit = {
                                     onAction(
                                         AdminGridAction.TileEditClicked(
@@ -269,12 +285,12 @@ fun AdminEditableGridScreen(
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
-                    } else {
+                    } else if (cellIndex != null) {
                         EmptySlot(
                             onClick = {
                                 onAction(
                                     AdminGridAction.EmptyCellClicked(
-                                        cellIndex = index,
+                                        cellIndex = cellIndex,
                                     )
                                 )
                             },
@@ -292,7 +308,9 @@ fun AdminTileItem(
     tile: CombinedTile,
     scale: Float,
     onEdit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labelLines: Int = 1,
+    fitEmoji: Boolean = false,
 ) {
     val definition = tile.definition
 
@@ -318,6 +336,8 @@ fun AdminTileItem(
         backgroundColor = backgroundColor,
         tileType = definition.resolvedType,
         scale = scale,
+        labelLines = labelLines,
+        fitEmoji = fitEmoji,
         onEdit = onEdit,
         isHidden = tile.layoutState.isHidden,
         modifier = modifier
@@ -335,7 +355,9 @@ fun AdminTileUI(
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
     labelSize: TextUnit = 12.sp,
-    isHidden: Boolean = false
+    isHidden: Boolean = false,
+    labelLines: Int = 1,
+    fitEmoji: Boolean = false,
 ) {
     val isFolder = tileType == TileType.FOLDER
 
@@ -405,11 +427,12 @@ fun AdminTileUI(
                         }
 
                         emoji != null -> {
+                            val emojiSize = (56f * scale).sp
                             Text(
                                 text = emoji,
-                                fontSize = (
-                                        56f * scale
-                                        ).sp
+                                fontSize = emojiSize,
+                                maxLines = if (fitEmoji) 1 else Int.MAX_VALUE,
+                                autoSize = if (fitEmoji) boardEmojiAutoSize(emojiSize) else null,
                             )
                         }
                     }
@@ -422,7 +445,7 @@ fun AdminTileUI(
                             ).sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = labelLines,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                     color = FitzgeraldTileContent
